@@ -8,8 +8,8 @@ Official Node.js SDK for cloud-asset-s3, the media asset management, optimizatio
 
 ## Requirements
 
-- Node.js 24 or 26
-- pnpm, in the version set by `packageManager` in `package.json`
+- To use the SDK: Node.js 24 or 26.
+- To work on it: pnpm, in the version set by `packageManager` in `package.json`. The scripts run on Node.js 26, in the exact version set by `devEngines`; pnpm downloads it if it is missing.
 
 ## Development
 
