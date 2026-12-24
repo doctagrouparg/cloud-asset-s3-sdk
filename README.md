@@ -31,14 +31,14 @@ Direct dependencies use exact versions, and `pnpm-lock.yaml` is always committed
 
 This is a library: it has no `staging` branch and no environments.
 
-| Branch    | Use                  | Enters through                                                          |
-| --------- | -------------------- | ----------------------------------------------------------------------- |
-| `develop` | Latest finished work | Squash, from `feature/CAS3-ID-description` or `fix/CAS3-ID-description` |
-| `master`  | Released versions    | Merge commit, from `develop` or `hotfix/CAS3-ID-description`            |
+| Branch    | Use                  | Enters through                                                             |
+| --------- | -------------------- | -------------------------------------------------------------------------- |
+| `develop` | Latest finished work | Squash, from `feature/CAS3-ID-description` or `bugfix/CAS3-ID-description` |
+| `master`  | Released versions    | Merge commit, from `develop` or `hotfix/CAS3-ID-description`               |
 
 - Nothing is pushed directly to `develop` or `master`.
 - The pull request title starts with `feat`, `fix`, `refactor`, `test`, `docs` or `chore`. It becomes the commit message on `develop`.
-- After a hotfix, `master` is merged back into `develop`.
+- A hotfix leaves from `master` and only carries the correction. It goes into `develop` first and, once it was tested there, into `master`: both times with a merge commit.
 - A version is a `vX.Y.Z` tag on `master`. Once published, it is never moved or deleted: a mistake is fixed in the next version.
 
 The checks come from [platform-cicd](https://github.com/doctagrouparg/platform-cicd) and are required to merge.
