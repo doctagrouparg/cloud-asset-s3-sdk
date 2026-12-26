@@ -1140,7 +1140,7 @@ export interface Operations {
     query: undefined;
     body: {
       assetIds: string[];
-      /** Which file of each one. Without it, optimized or, if its image profile does not have that one, the biggest */
+      /** Which file of each one. Without it, optimized for an image and, for a video, hls or, if it has none, 720p. If there is no such one either, the biggest */
       variant?: string;
       /** In how many seconds they stop working. Without it, 5 minutes for an image and an hour for a video */
       expiresIn?: number;
