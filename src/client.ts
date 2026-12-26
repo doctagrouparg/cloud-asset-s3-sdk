@@ -1,5 +1,5 @@
 import { ApiKeys } from "./api-keys.js";
-import { Assets, Images } from "./assets.js";
+import { Assets, Images, Videos } from "./assets.js";
 import { Audit } from "./audit.js";
 import { type CloudAssetS3Options, Connection } from "./connection.js";
 import { Folders } from "./folders.js";
@@ -24,6 +24,7 @@ export class CloudAssetS3 {
   readonly #connection: Connection;
   readonly assets: Assets;
   readonly images: Images;
+  readonly videos: Videos;
   readonly media: Media;
   readonly uploads: Uploads;
   readonly folders: Folders;
@@ -39,6 +40,7 @@ export class CloudAssetS3 {
     this.#connection = connection;
     this.assets = new Assets(connection);
     this.images = new Images(connection);
+    this.videos = new Videos(connection);
     this.media = new Media(connection);
     this.uploads = new Uploads(connection);
     this.folders = new Folders(connection);

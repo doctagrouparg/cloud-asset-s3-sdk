@@ -25,7 +25,7 @@ export {
 export type { NewFolder } from "./folders.js";
 export type { List, Page } from "./list.js";
 export type { SignedUrlOptions, VariantOptions } from "./media.js";
-export type { ImageRules, NewImageProfile } from "./profiles.js";
+export type { ImageRules, NewImageProfile, NewVideoProfile, VideoRules } from "./profiles.js";
 export type { NewProject, ProjectChanges } from "./projects.js";
 export type { SendOptions, UploadProgress } from "./send-file.js";
 export type { FileOptions, ImageType, VideoType } from "./source.js";

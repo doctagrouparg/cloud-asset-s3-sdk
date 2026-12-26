@@ -3,21 +3,30 @@ import type { Body, Connection, Data } from "./connection.js";
 import { ConflictError, NotFoundError } from "./errors.js";
 
 export interface VariantOptions {
-  /** Which of its files, like `large`. Without it, `optimized` or, if there is no such one, the biggest. */
+  /**
+   * Which of its files, like `large`. Without it, `optimized` in an image, and in a video its HLS list or,
+   * if its profile has none, the MP4 of 720p. If there is no such one either, the biggest.
+   */
   variant?: string | undefined;
 }
 
 export interface SignedUrlOptions extends VariantOptions {
-  /** In how many seconds it stops working. An hour at most. Without it, 5 minutes. */
+  /** In how many seconds it stops working. An hour at most. Without it, 5 minutes, or an hour for a video. */
   expiresIn?: number | undefined;
 }
 
 type Variant = AssetDetail["variants"][number];
 
-const findVariant = ({ variants }: AssetDetail, name: string | undefined): Variant | undefined => {
-  const find = (wanted: string) => variants.find((variant) => variant.name === wanted);
+// The same ones that the API chooses for a temporary address.
+const usual: Record<string, string[]> = { IMAGE: ["optimized"], VIDEO: ["hls", "720p"] };
+
+const findVariant = ({ type, variants }: AssetDetail, name?: string): Variant | undefined => {
+  for (const wanted of name === undefined ? (usual[type] ?? []) : [name]) {
+    const found = variants.find((variant) => variant.name === wanted);
+    if (found) return found;
+  }
   // They go from the smallest to the biggest.
-  return name === undefined ? (find("optimized") ?? variants.at(-1)) : find(name);
+  return name === undefined ? variants.at(-1) : undefined;
 };
 
 /** The addresses that a page can show. */

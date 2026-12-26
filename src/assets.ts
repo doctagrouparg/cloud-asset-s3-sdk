@@ -127,3 +127,10 @@ export class Images extends AssetsOfType<ImageType> {
     super(connection, "IMAGE");
   }
 }
+
+/** The videos of the project. One takes minutes to be ready, and not seconds. */
+export class Videos extends AssetsOfType<VideoType> {
+  constructor(connection: Connection) {
+    super(connection, "VIDEO");
+  }
+}
