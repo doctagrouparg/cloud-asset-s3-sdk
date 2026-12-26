@@ -37,6 +37,18 @@ Create one and use it everywhere. If something is missing or makes no sense, it 
 - **Retries**: it repeats what only reads, and what has an idempotency key, if the API fails or there is no answer. Any request is repeated if the API says that it did not get to do it (429, or 503 with `Retry-After`). A change that got no answer is never repeated: it could have been done.
 - **The key is never shown**: not in the errors, and not if you print the client.
 
+### What it has
+
+Each module has an example that works in [`examples`](examples): the tests run all of them.
+
+| Module     | What it does                                                                                                    | Example                             |
+| ---------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `projects` | Create, see, change, enable and disable them. Only with a key of the platform                                   | [projects.ts](examples/projects.ts) |
+| `apiKeys`  | Create, list, rotate and revoke the ones of a project. `apiKeys.platform` has the ones that work in all of them | [api-keys.ts](examples/api-keys.ts) |
+
+- **Lists**: `for await (const project of cloud.projects.list())` gets to all of them, and asks for each page when it is needed. To show only one, `await cloud.projects.list({ page: 2 }).page()`.
+- **Changes**: what other people can also change is changed with what you read, like `cloud.projects.update(project, { name })`. If somebody changed it since then, it is an `EditConflictError`, and nothing changes.
+
 ### Errors
 
 Every error is a `CloudAssetS3Error`, with a `code` that never changes, the `status`, and the `requestId`, which is what to say when asking for help. Each class is something that a program can decide about, so nobody has to read the message.

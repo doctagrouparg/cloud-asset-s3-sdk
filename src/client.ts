@@ -1,4 +1,6 @@
+import { ApiKeys } from "./api-keys.js";
 import { type CloudAssetS3Options, Connection } from "./connection.js";
+import { Projects } from "./projects.js";
 
 /**
  * The platform, as one application sees it. Create one and use it everywhere.
@@ -12,9 +14,14 @@ import { type CloudAssetS3Options, Connection } from "./connection.js";
  */
 export class CloudAssetS3 {
   readonly #connection: Connection;
+  readonly projects: Projects;
+  readonly apiKeys: ApiKeys;
 
   constructor(options: CloudAssetS3Options) {
-    this.#connection = new Connection(options);
+    const connection = new Connection(options);
+    this.#connection = connection;
+    this.projects = new Projects(connection);
+    this.apiKeys = new ApiKeys(connection);
   }
 
   /**

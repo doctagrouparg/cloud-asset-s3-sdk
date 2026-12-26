@@ -1,5 +1,7 @@
 import "./node-only.js";
 
+export type * from "./api.js";
+export type { CreatedKey, NewApiKey, NewPlatformKey, RevokedKey } from "./api-keys.js";
 export { CloudAssetS3 } from "./client.js";
 export type { CloudAssetS3Options } from "./connection.js";
 export {
@@ -18,3 +20,5 @@ export {
   UploadError,
   ValidationError,
 } from "./errors.js";
+export type { List, Page } from "./list.js";
+export type { NewProject, ProjectChanges } from "./projects.js";

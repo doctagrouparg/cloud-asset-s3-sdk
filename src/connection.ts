@@ -25,13 +25,18 @@ export interface CloudAssetS3Options {
 
 type Name = keyof Operations;
 
+// What each operation takes and gives, to name them in the methods.
+export type Query<Operation extends Name> = NonNullable<Operations[Operation]["query"]>;
+export type Body<Operation extends Name> = Operations[Operation]["body"];
+export type Data<Operation extends Name> = Operations[Operation]["data"];
+
 type Given<Key extends string, Value> = [Value] extends [undefined]
   ? { [key in Key]?: undefined }
   : { [key in Key]: Value };
 
 type Question<Operation extends Name> = Given<"path", Operations[Operation]["path"]> &
   Given<"body", Operations[Operation]["body"]> & {
-    query?: Operations[Operation]["query"];
+    query?: Operations[Operation]["query"] | undefined;
     /** With it the API knows that it is the same request, so it can be repeated. */
     idempotencyKey?: string;
   };
@@ -107,9 +112,21 @@ export class Connection {
     this.#maxRetries = maxRetries;
   }
 
-  // The same ones, in another project.
-  optionsFor(projectId: string): CloudAssetS3Options {
+  get projectId() {
+    return this.#options.projectId;
+  }
+
+  // The same ones, in another project, or in none.
+  optionsFor(projectId: string | undefined): CloudAssetS3Options {
     return { ...this.#options, projectId };
+  }
+
+  // For what only matters by its data.
+  async call<Operation extends Name>(
+    name: Operation,
+    question: Question<Operation>,
+  ): Promise<Data<Operation>> {
+    return (await this.send(name, question)).data;
   }
 
   async send<Operation extends Name>(

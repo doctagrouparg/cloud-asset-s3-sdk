@@ -77,11 +77,12 @@ const toType = (schema: Schema, direction: Direction): string => {
     }
     return isList ? toList([name], direction) : name;
   }
-  if (schema.enum)
-    return toList(
-      schema.enum.map((value) => JSON.stringify(value)),
-      direction,
-    );
+  if (schema.enum) {
+    // How an address says a boolean.
+    if (schema.enum.join() === "true,false") return "boolean";
+    const values = schema.enum.map((value) => JSON.stringify(value));
+    return toList(values, direction);
+  }
   if (schema.anyOf) {
     return [...new Set(schema.anyOf.map((one) => toType(one, direction)))].join(" | ");
   }

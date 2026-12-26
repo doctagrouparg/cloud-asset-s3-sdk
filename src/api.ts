@@ -892,7 +892,7 @@ export interface Operations {
     path: undefined;
     query: {
       /** With true, the keys of the platform, which work in every project. It also needs platform-keys:write, and no X-Project-Id */
-      platform?: "true" | "false";
+      platform?: boolean;
       page?: number;
       pageSize?: number;
     };
@@ -908,7 +908,7 @@ export interface Operations {
     path: undefined;
     query: {
       /** With true, the keys of the platform, which work in every project. It also needs platform-keys:write, and no X-Project-Id */
-      platform?: "true" | "false";
+      platform?: boolean;
     };
     body:
       | {
@@ -942,7 +942,7 @@ export interface Operations {
     };
     query: {
       /** With true, the keys of the platform, which work in every project. It also needs platform-keys:write, and no X-Project-Id */
-      platform?: "true" | "false";
+      platform?: boolean;
     };
     body: undefined;
     data: {
@@ -958,7 +958,7 @@ export interface Operations {
     };
     query: {
       /** With true, the keys of the platform, which work in every project. It also needs platform-keys:write, and no X-Project-Id */
-      platform?: "true" | "false";
+      platform?: boolean;
     };
     body: {
       /** Without it, it never expires */
@@ -1042,7 +1042,7 @@ export interface Operations {
       /** The ID of an asset, or any part of its original name, with capitals or without them */
       search?: string;
       /** With true, the ones that are in the trash, and only those. The other filters work the same */
-      trashed?: "true" | "false";
+      trashed?: boolean;
       /** From that moment on */
       from?: string;
       /** Before that moment */
