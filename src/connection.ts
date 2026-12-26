@@ -61,6 +61,9 @@ interface Attempts {
 
 const userAgent = `cloud-asset-s3/${version} (node ${process.versions.node})`;
 
+// When there is no space for more files, the API says to come back in a minute.
+export const longestWaitForSpace = 5 * 60_000;
+
 // Each wait is twice as long as the one before, with a part at random, so that many applications do not
 // come back at the same time.
 const waitAfter = (retry: number) => 500 * 2 ** retry * (0.5 + Math.random() / 2);

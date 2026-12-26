@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Asset } from "./api.js";
-import type { Body, Connection } from "./connection.js";
+import { type Body, type Connection, longestWaitForSpace } from "./connection.js";
 import { ValidationError } from "./errors.js";
 import { cancel, getProgress, RejectedError, type SendOptions, sendFile } from "./send-file.js";
 import { type FileOptions, type ImageType, openSource, type VideoType } from "./source.js";
@@ -18,9 +18,6 @@ export interface UploadOptions<Type extends ImageType | VideoType>
    */
   idempotencyKey?: string | undefined;
 }
-
-// When there is no space for more files, the API says to come back in a minute.
-const longestWait = 5 * 60_000;
 
 const kindOf = (contentType: string) => (contentType.startsWith("video/") ? "VIDEO" : "IMAGE");
 
@@ -56,7 +53,7 @@ export const upload = async <Type extends ImageType | VideoType>(
     const { asset, upload } = await connection.call("POST /uploads", {
       body,
       idempotencyKey: key,
-      longestWaitMs: longestWait,
+      longestWaitMs: longestWaitForSpace,
       signal,
     });
     // Another time, it arrived whole.
