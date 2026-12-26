@@ -118,6 +118,8 @@ pnpm install
 
 **The types come from the contract of the API**, the `openapi.json` of cloud-asset-s3-backend. `contract.json` says which commit of it. To use a newer one, change it there and run `pnpm run api:generate`; to try one that is not on GitHub yet, `pnpm run api:generate ../cloud-asset-s3-backend/openapi.json`. If a type of the code does not match, `pnpm run typecheck` says where.
 
+**It covers the whole API**, except signing in: a test compares each operation of the contract with the methods. If the API has something new, add its method or, if it has to wait, its ticket to `pending`, in `contract.json`. While there is something there, no version can be published.
+
 It has no dependencies, and that is on purpose: whoever installs it only trusts this code.
 
 Direct dependencies use exact versions, and `pnpm-lock.yaml` is always committed.

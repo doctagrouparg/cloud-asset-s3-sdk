@@ -37,7 +37,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run && pnpm run test:24",
     "test:24": "pnpm dlx node@runtime:24.24.0 node_modules/vitest/vitest.mjs run",
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json",
+    "prepublishOnly": "node scripts/check-release.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
