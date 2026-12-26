@@ -24,6 +24,15 @@
         return answer;
       };
 
+      // The message of tus has the address, which is a permission. The one of the API is for a person.
+      const explain = ({ originalResponse }) => {
+        try {
+          return JSON.parse(originalResponse.getBody()).error.message;
+        } catch {
+          return "se cortó la conexión";
+        }
+      };
+
       const send = (file, uploadUrl) =>
         new Promise((resolve, reject) => {
           new Upload(file, {
@@ -36,7 +45,7 @@
               output.value = `${Math.floor((100 * sent) / total)} %`;
             },
             onSuccess: resolve,
-            onError: reject,
+            onError: (error) => reject(new Error(explain(error))),
           }).start();
         });
 
