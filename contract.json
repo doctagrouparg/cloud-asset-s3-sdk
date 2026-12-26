@@ -1,5 +1,5 @@
 {
-  "version": "develop",
+  "version": "d8e6e1d93ea907b160a95505c9416114fd5575b4",
   "pending": {
     "GET /projects/{id}/quotas": "CAS3-178",
     "PUT /projects/{id}/quotas": "CAS3-178",

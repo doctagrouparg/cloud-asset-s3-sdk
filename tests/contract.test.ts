@@ -9,7 +9,7 @@ const operationsOf = (code: string) => [...code.matchAll(operationIn)].map(([, n
 // src/api.ts is what the contract says: "pnpm run lint" fails if it is not.
 const contract = operationsOf(await read("src/api.ts"));
 const files = (await readdir(new URL("../src", import.meta.url))).filter(
-  (name) => name !== "api.ts",
+  (name) => name.endsWith(".ts") && name !== "api.ts",
 );
 const covered = new Set(
   (await Promise.all(files.map((name) => read(`src/${name}`)))).flatMap(operationsOf),

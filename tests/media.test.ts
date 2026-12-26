@@ -50,7 +50,7 @@ test("without saying which file, it is optimized or, if there is none, the bigge
 });
 
 test.each([
-  ["a private one", image(["optimized"], { isPublic: false }), "ConflictError", /es privado/],
+  ["a private one", image(["large"], { isPublic: false }), "ConflictError", /es privado/],
   ["one that is not ready", image([], { status: "PROCESSING" }), "ConflictError", /PROCESSING/],
   ["one without that file", image(["thumb"]), "NotFoundError", /no tiene la variante large/],
   ["one of another project", error(404, "NOT_FOUND", "No existe"), "NotFoundError", /No existe/],
