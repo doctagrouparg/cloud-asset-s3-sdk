@@ -9,7 +9,7 @@ Official Node.js SDK for cloud-asset-s3, the media asset management, optimizatio
 ## Requirements
 
 - To use the SDK: Node.js 24 or 26.
-- To work on it: pnpm, in the version set by `packageManager` in `package.json`. The scripts run on Node.js 26, in the exact version set by `devEngines`; pnpm downloads it if it is missing.
+- To work on it: pnpm, in the version set by `packageManager` in `package.json`. The scripts run on Node.js 26, in the exact version set by `devEngines`, and the tests on 24 too: pnpm downloads both if they are missing.
 
 ## Development
 
@@ -22,7 +22,8 @@ pnpm install
 | `pnpm run lint`      | Checks format and code                |
 | `pnpm run lint:fix`  | Fixes what can be fixed automatically |
 | `pnpm run typecheck` | Checks types                          |
-| `pnpm test`          | Runs the unit tests                   |
+| `pnpm test`          | Runs the tests, on Node.js 26 and 24  |
+| `pnpm run test:24`   | Runs them only on Node.js 24          |
 | `pnpm run build`     | Compiles to `dist/`                   |
 
 Direct dependencies use exact versions, and `pnpm-lock.yaml` is always committed.
