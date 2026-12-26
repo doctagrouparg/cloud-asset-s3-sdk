@@ -1,5 +1,12 @@
 import type { Operations } from "./api.js";
-import { CloudAssetS3Error, NetworkError, TimeoutError, toApiError, toCause } from "./errors.js";
+import {
+  CloudAssetS3Error,
+  NetworkError,
+  TimeoutError,
+  toApiError,
+  toCause,
+  ValidationError,
+} from "./errors.js";
 import { version } from "./version.js";
 import { wait } from "./wait.js";
 
@@ -72,7 +79,8 @@ const toQuery = (query: object | undefined) => {
 // "projects" with an empty ID would be the whole list, and with two dots, another route.
 const toPart = (name: string, value: string | undefined) => {
   if (value && !/^\.{1,2}$/.test(value)) return encodeURIComponent(value);
-  throw new CloudAssetS3Error(`Falta ${name}, o no es válido`, { code: "VALIDATION_ERROR" });
+  const message = `Falta ${name}, o no es válido`;
+  throw new ValidationError(message, { details: [{ field: name, message }] });
 };
 
 const methodOf = (name: Name) => name.slice(0, name.indexOf(" "));

@@ -37,6 +37,39 @@ Create one and use it everywhere. If something is missing or makes no sense, it 
 - **Retries**: it repeats what only reads, and what has an idempotency key, if the API fails or there is no answer. Any request is repeated if the API says that it did not get to do it (429, or 503 with `Retry-After`). A change that got no answer is never repeated: it could have been done.
 - **The key is never shown**: not in the errors, and not if you print the client.
 
+### Errors
+
+Every error is a `CloudAssetS3Error`, with a `code` that never changes, the `status`, and the `requestId`, which is what to say when asking for help. Each class is something that a program can decide about, so nobody has to read the message.
+
+| Class                 | When                                                                         | What to do                                |
+| --------------------- | ---------------------------------------------------------------------------- | ----------------------------------------- |
+| `AuthenticationError` | The key does not exist, it expired, or somebody revoked it                   | Look at the key                           |
+| `AuthorizationError`  | The key cannot do that, or it is of another project                          | Ask for a key with that permission        |
+| `ValidationError`     | Something that you sent is not valid. `details` says each field and why      | Correct it                                |
+| `NotFoundError`       | It does not exist, or it is of another project: nobody says which            | Do not ask again                          |
+| `ConflictError`       | It cannot be done with what there already is                                 | Read `code`                               |
+| `EditConflictError`   | Somebody changed it since you read it. It is a `ConflictError` too           | Read it again, and send your change again |
+| `QuotaExceededError`  | The project has no room, or no minutes of video, left                        | Tell whoever runs the project             |
+| `RateLimitError`      | Too many requests in a minute, also after the retries                        | Wait `retryAfterSeconds`                  |
+| `UploadError`         | The file did not get there whole, its permission expired, or it was rejected | Ask for another file, or send it again    |
+| `ProcessingError`     | The asset is `FAILED`: its file could not be processed                       | Read `code`                               |
+| `NetworkError`        | There was no answer. If it was a change, it could have been done             | Try again later                           |
+| `TimeoutError`        | The answer took too long. If it was a change, it could have been done        | Try again later                           |
+
+A code that this version does not know comes as a `CloudAssetS3Error`.
+
+```ts
+import { QuotaExceededError, ValidationError } from "cloud-asset-s3";
+
+try {
+  await cloud.folders.create({ name });
+} catch (error) {
+  if (error instanceof ValidationError) return showNextToEachField(error.details);
+  if (error instanceof QuotaExceededError) return tellTheOwner();
+  throw error;
+}
+```
+
 ## Development
 
 ```bash

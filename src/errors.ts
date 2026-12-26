@@ -42,6 +42,69 @@ export class CloudAssetS3Error extends Error {
   }
 }
 
+/** The API key does not exist, it expired, or somebody revoked it. */
+export class AuthenticationError extends CloudAssetS3Error {
+  override readonly name: string = "AuthenticationError";
+}
+
+/** The API key cannot do that, or it is of another project. */
+export class AuthorizationError extends CloudAssetS3Error {
+  override readonly name: string = "AuthorizationError";
+}
+
+/** Something that you sent is not valid. */
+export class ValidationError extends CloudAssetS3Error {
+  override readonly name: string = "ValidationError";
+  readonly details: ErrorDetail[];
+
+  constructor(message: string, info: Partial<ErrorInfo> = {}) {
+    super(message, { code: "VALIDATION_ERROR", ...info });
+    this.details = info.details ?? [];
+  }
+}
+
+/** It does not exist, or it is of another project: nobody says which of the two. */
+export class NotFoundError extends CloudAssetS3Error {
+  override readonly name: string = "NotFoundError";
+}
+
+/** It cannot be done with what there already is, like a folder with the same name. */
+export class ConflictError extends CloudAssetS3Error {
+  override readonly name: string = "ConflictError";
+}
+
+/** Somebody changed it since you read it. Read it again, and send your change with its new `updatedAt`. */
+export class EditConflictError extends ConflictError {
+  override readonly name: string = "EditConflictError";
+}
+
+/** The project has no room, or no minutes of video, left. */
+export class QuotaExceededError extends CloudAssetS3Error {
+  override readonly name: string = "QuotaExceededError";
+  /** Which quotas ran out. */
+  readonly details: ErrorDetail[];
+
+  constructor(message: string, info: ErrorInfo) {
+    super(message, info);
+    this.details = info.details ?? [];
+  }
+}
+
+/** Too many requests in a minute. */
+export class RateLimitError extends CloudAssetS3Error {
+  override readonly name: string = "RateLimitError";
+}
+
+/** The file did not get there whole, its permission expired, or the API rejected it. */
+export class UploadError extends CloudAssetS3Error {
+  override readonly name: string = "UploadError";
+}
+
+/** The asset is `FAILED`: its file could not be processed. */
+export class ProcessingError extends CloudAssetS3Error {
+  override readonly name: string = "ProcessingError";
+}
+
 /** There was no answer. If it was a change, it could have been done. */
 export class NetworkError extends CloudAssetS3Error {
   override readonly name: string = "NetworkError";
@@ -59,6 +122,22 @@ export class TimeoutError extends CloudAssetS3Error {
     super(message, { code: "TIMEOUT" });
   }
 }
+
+// A code that is not here is the base class, with that code in it.
+const classes: Record<string, new (message: string, info: ErrorInfo) => CloudAssetS3Error> = {
+  UNAUTHORIZED: AuthenticationError,
+  FORBIDDEN: AuthorizationError,
+  MISSING_SCOPE: AuthorizationError,
+  PROJECT_MISMATCH: AuthorizationError,
+  VALIDATION_ERROR: ValidationError,
+  NOT_FOUND: NotFoundError,
+  CONFLICT: ConflictError,
+  IDEMPOTENCY_CONFLICT: ConflictError,
+  EDIT_CONFLICT: EditConflictError,
+  QUOTA_EXCEEDED: QuotaExceededError,
+  RATE_LIMITED: RateLimitError,
+  UPLOAD_EXPIRED: UploadError,
+};
 
 const parse = (text: string) => {
   try {
@@ -98,7 +177,7 @@ export const toApiError = ({
     code: `HTTP_${status}`,
     message: `La API respondió con un ${status}, sin decir por qué`,
   };
-  return new CloudAssetS3Error(message, {
+  return new (classes[code] ?? CloudAssetS3Error)(message, {
     code,
     status,
     requestId: requestId ?? headers.get("x-request-id") ?? undefined,
