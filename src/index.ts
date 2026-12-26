@@ -2,7 +2,7 @@ import "./node-only.js";
 
 export type * from "./api.js";
 export type { CreatedKey, NewApiKey, NewPlatformKey, RevokedKey } from "./api-keys.js";
-export type { AssetsQuery, WaitOptions } from "./assets.js";
+export type { Access, AccessResult, AssetsQuery, WaitOptions } from "./assets.js";
 export type { AuditQuery } from "./audit.js";
 export { CloudAssetS3 } from "./client.js";
 export type { CloudAssetS3Options } from "./connection.js";
@@ -24,6 +24,7 @@ export {
 } from "./errors.js";
 export type { NewFolder } from "./folders.js";
 export type { List, Page } from "./list.js";
+export type { SignedUrlOptions, VariantOptions } from "./media.js";
 export type { ImageRules, NewImageProfile } from "./profiles.js";
 export type { NewProject, ProjectChanges } from "./projects.js";
 export type { SendOptions, UploadProgress } from "./send-file.js";

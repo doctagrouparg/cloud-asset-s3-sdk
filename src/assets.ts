@@ -1,5 +1,5 @@
 import type { Asset, AssetDetail } from "./api.js";
-import type { Connection, Query } from "./connection.js";
+import type { Body, Connection, Data, Query } from "./connection.js";
 import { NotFoundError, ProcessingError, TimeoutError } from "./errors.js";
 import { listByCursor } from "./list.js";
 import type { ImageType, VideoType } from "./source.js";
@@ -7,6 +7,9 @@ import { type UploadOptions, upload } from "./upload.js";
 import { wait } from "./wait.js";
 
 export type AssetsQuery = Query<"GET /assets">;
+
+export type Access = Body<"POST /assets/access">["access"];
+export type AccessResult = Data<"POST /assets/access">[number];
 
 export interface WaitOptions {
   /** Until when. 10 minutes if you do not say it: a long video can need more. */
@@ -49,6 +52,14 @@ export class Assets {
       path: { id },
       body: { folderId, updatedAt },
     });
+  }
+
+  /**
+   * With `PUBLIC`, anybody who has the address sees them. With `PRIVATE`, nobody does. Up to 100 at once: it
+   * says what happened with each one, and one that does not exist does not stop the others.
+   */
+  setAccess(assetIds: string[], access: Access): Promise<AccessResult[]> {
+    return this.#connection.call("POST /assets/access", { body: { assetIds, access } });
   }
 
   /**

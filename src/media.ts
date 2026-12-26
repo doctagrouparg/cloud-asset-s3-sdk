@@ -1,0 +1,78 @@
+import type { AssetDetail, MediaToken } from "./api.js";
+import type { Body, Connection, Data } from "./connection.js";
+import { ConflictError, NotFoundError } from "./errors.js";
+
+export interface VariantOptions {
+  /** Which of its files, like `large`. Without it, `optimized` or, if there is no such one, the biggest. */
+  variant?: string | undefined;
+}
+
+export interface SignedUrlOptions extends VariantOptions {
+  /** In how many seconds it stops working. An hour at most. Without it, 5 minutes. */
+  expiresIn?: number | undefined;
+}
+
+type Variant = AssetDetail["variants"][number];
+
+const findVariant = ({ variants }: AssetDetail, name: string | undefined): Variant | undefined => {
+  const find = (wanted: string) => variants.find((variant) => variant.name === wanted);
+  // They go from the smallest to the biggest.
+  return name === undefined ? (find("optimized") ?? variants.at(-1)) : find(name);
+};
+
+/** The addresses that a page can show. */
+export class Media {
+  readonly #connection: Connection;
+
+  constructor(connection: Connection) {
+    this.#connection = connection;
+  }
+
+  /**
+   * The address of a public asset. It never changes: you can keep it instead of asking for it each time. If
+   * the asset is private, or it is not `READY`, it is a `ConflictError`: an address would not work.
+   */
+  async getUrl(assetId: string, { variant: name }: VariantOptions = {}): Promise<string> {
+    const asset = await this.#connection.call("GET /assets/{id}", { path: { id: assetId } });
+    if (asset.status !== "READY") {
+      throw new ConflictError(`El asset todavía no está listo: está en ${asset.status}`, {
+        code: "ASSET_NOT_READY",
+      });
+    }
+    const variant = findVariant(asset, name);
+    if (!variant) {
+      throw new NotFoundError(`El asset no tiene la variante ${name}`, { code: "NOT_FOUND" });
+    }
+    if (variant.url === null) {
+      const message = "El asset es privado: publicalo, o pedí una dirección temporal";
+      throw new ConflictError(message, { code: "ASSET_NOT_PUBLIC" });
+    }
+    return variant.url;
+  }
+
+  /**
+   * An address that stops working. Whoever has it sees the file until then: it does not go in a log, nor in
+   * a page that many people see.
+   */
+  async getSignedUrl(assetId: string, options?: SignedUrlOptions): Promise<MediaToken> {
+    const [token] = await this.getSignedUrls([assetId], options);
+    // The API answers one for each, or none and an error.
+    return token as MediaToken;
+  }
+
+  /** The ones of up to 100 assets. All of them, or none and an error. */
+  getSignedUrls(assetIds: string[], options: SignedUrlOptions = {}): Promise<MediaToken[]> {
+    const { variant, expiresIn } = options;
+    const body: Body<"POST /media-tokens"> = {
+      assetIds,
+      ...(variant !== undefined && { variant }),
+      ...(expiresIn !== undefined && { expiresIn }),
+    };
+    return this.#connection.call("POST /media-tokens", { body });
+  }
+
+  /** All the temporary addresses of an asset stop working, also the ones that did not expire. */
+  revoke(assetId: string): Promise<Data<"POST /media-tokens/revoke">> {
+    return this.#connection.call("POST /media-tokens/revoke", { body: { assetId } });
+  }
+}

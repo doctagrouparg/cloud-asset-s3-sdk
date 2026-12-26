@@ -4,6 +4,7 @@ import { Audit } from "./audit.js";
 import { type CloudAssetS3Options, Connection } from "./connection.js";
 import { Folders } from "./folders.js";
 import { Jobs } from "./jobs.js";
+import { Media } from "./media.js";
 import { Profiles } from "./profiles.js";
 import { Projects } from "./projects.js";
 import { Uploads } from "./uploads.js";
@@ -23,6 +24,7 @@ export class CloudAssetS3 {
   readonly #connection: Connection;
   readonly assets: Assets;
   readonly images: Images;
+  readonly media: Media;
   readonly uploads: Uploads;
   readonly folders: Folders;
   readonly profiles: Profiles;
@@ -37,6 +39,7 @@ export class CloudAssetS3 {
     this.#connection = connection;
     this.assets = new Assets(connection);
     this.images = new Images(connection);
+    this.media = new Media(connection);
     this.uploads = new Uploads(connection);
     this.folders = new Folders(connection);
     this.profiles = new Profiles(connection);
