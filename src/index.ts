@@ -29,4 +29,5 @@ export type { NewProject, ProjectChanges } from "./projects.js";
 export type { SendOptions, UploadProgress } from "./send-file.js";
 export type { FileOptions, ImageType, VideoType } from "./source.js";
 export type { UploadOptions } from "./upload.js";
+export type { ResumeOptions } from "./uploads.js";
 export type { InvitedUser, NewUser, PasswordLink, UserChanges } from "./users.js";

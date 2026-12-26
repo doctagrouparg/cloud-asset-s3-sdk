@@ -45,6 +45,7 @@ Each module has an example that works in [`examples`](examples): the tests run a
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
 | `assets`   | See, filter and move the files, and wait until one is ready                                                                                                        | [assets.ts](examples/assets.ts)     |
 | `images`   | Upload one, from a file, from memory or from a stream; and see and filter only them                                                                                | [images.ts](examples/images.ts)     |
+| `uploads`  | How much of an upload arrived, going on with it, and cancelling it                                                                                                 | [uploads.ts](examples/uploads.ts)   |
 | `folders`  | Create, see, rename and remove them                                                                                                                                | [folders.ts](examples/folders.ts)   |
 | `profiles` | What comes out of each image: its sizes and its quality, in versions                                                                                               | [profiles.ts](examples/profiles.ts) |
 | `jobs`     | The work that each file needs until it is ready, and trying it again                                                                                               | [jobs.ts](examples/jobs.ts)         |
@@ -54,6 +55,7 @@ Each module has an example that works in [`examples`](examples): the tests run a
 | `audit`    | Who did what, and when                                                                                                                                             | [audit.ts](examples/audit.ts)       |
 
 - **Uploads**: `cloud.images.upload({ file, idempotencyKey })` returns the asset without waiting until it is `READY`. `file` as a text is always the path of a local file, never an address: do not make it with what a user writes. A stream also has to say its `originalName`, its `contentType` and its `bytes`. Only one part of 8 MB is in memory at a time.
+- **If an upload is cut**, it asks how much arrived and goes on from there, as long as something arrives between one cut and the next. With an `idempotencyKey`, which is what you call that file, calling it again after a restart also goes on, or gives the asset that is already there. `onProgress` says how it goes, and a `signal` cancels it.
 - **Lists**: `for await (const project of cloud.projects.list())` gets to all of them, and asks for each page when it is needed. To show only one, `await cloud.projects.list({ page: 2 }).page()`.
 - **Changes**: what other people can also change is changed with what you read, like `cloud.projects.update(project, { name })`. If somebody changed it since then, it is an `EditConflictError`, and nothing changes.
 

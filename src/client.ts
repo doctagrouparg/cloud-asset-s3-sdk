@@ -6,6 +6,7 @@ import { Folders } from "./folders.js";
 import { Jobs } from "./jobs.js";
 import { Profiles } from "./profiles.js";
 import { Projects } from "./projects.js";
+import { Uploads } from "./uploads.js";
 import { Users } from "./users.js";
 
 /**
@@ -22,6 +23,7 @@ export class CloudAssetS3 {
   readonly #connection: Connection;
   readonly assets: Assets;
   readonly images: Images;
+  readonly uploads: Uploads;
   readonly folders: Folders;
   readonly profiles: Profiles;
   readonly jobs: Jobs;
@@ -35,6 +37,7 @@ export class CloudAssetS3 {
     this.#connection = connection;
     this.assets = new Assets(connection);
     this.images = new Images(connection);
+    this.uploads = new Uploads(connection);
     this.folders = new Folders(connection);
     this.profiles = new Profiles(connection);
     this.jobs = new Jobs(connection);
