@@ -41,10 +41,12 @@ Create one and use it everywhere. If something is missing or makes no sense, it 
 
 Each module has an example that works in [`examples`](examples): the tests run all of them.
 
-| Module     | What it does                                                                                                    | Example                             |
-| ---------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `projects` | Create, see, change, enable and disable them. Only with a key of the platform                                   | [projects.ts](examples/projects.ts) |
-| `apiKeys`  | Create, list, rotate and revoke the ones of a project. `apiKeys.platform` has the ones that work in all of them | [api-keys.ts](examples/api-keys.ts) |
+| Module     | What it does                                                                                                                                                       | Example                             |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| `projects` | Create, see, change, enable and disable them. Only with a key of the platform                                                                                      | [projects.ts](examples/projects.ts) |
+| `apiKeys`  | Create, list, rotate and revoke the ones of a project. `apiKeys.platform` has the ones that work in all of them                                                    | [api-keys.ts](examples/api-keys.ts) |
+| `users`    | Invite, see, change and remove who enters the dashboard, their links to define a password, their sessions and their second factor. Only with a key of the platform | [users.ts](examples/users.ts)       |
+| `audit`    | Who did what, and when                                                                                                                                             | [audit.ts](examples/audit.ts)       |
 
 - **Lists**: `for await (const project of cloud.projects.list())` gets to all of them, and asks for each page when it is needed. To show only one, `await cloud.projects.list({ page: 2 }).page()`.
 - **Changes**: what other people can also change is changed with what you read, like `cloud.projects.update(project, { name })`. If somebody changed it since then, it is an `EditConflictError`, and nothing changes.
