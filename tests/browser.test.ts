@@ -19,7 +19,7 @@ test("a bundler finds there every name of the package", async () => {
   const names = Object.keys(await import("../src/index.js"));
   const page = await readFile(new URL("../src/browser.ts", import.meta.url), "utf8");
   const there = [...page.matchAll(/^export const (\w+)/gm)].map(([, name]) => name);
-  expect(there.sort()).toEqual(names.sort());
+  expect(there.toSorted()).toEqual(names.toSorted());
 });
 
 test("without a bundler it fails too", async () => {

@@ -51,6 +51,7 @@ Each module has an example that works in [`examples`](examples): the tests run a
 | `folders`  | Create, see, rename and remove them                                                                                                                                | [folders.ts](examples/folders.ts)                                            |
 | `profiles` | What comes out of each image and of each video: sizes, formats and quality, in versions                                                                            | [profiles.ts](examples/profiles.ts), [videos.ts](examples/videos.ts)         |
 | `jobs`     | The work that each file needs until it is ready, and trying it again                                                                                               | [jobs.ts](examples/jobs.ts)                                                  |
+| `webhooks` | Where your application is told what happens with its files, its secret, and what it was told. `verifyWebhook()` checks what arrives                                | [webhooks.ts](examples/webhooks.ts)                                          |
 | `projects` | Create, see, change, enable and disable them. Only with a key of the platform                                                                                      | [projects.ts](examples/projects.ts)                                          |
 | `apiKeys`  | Create, list, rotate and revoke the ones of a project. `apiKeys.platform` has the ones that work in all of them                                                    | [api-keys.ts](examples/api-keys.ts)                                          |
 | `users`    | Invite, see, change and remove who enters the dashboard, their links to define a password, their sessions and their second factor. Only with a key of the platform | [users.ts](examples/users.ts)                                                |
@@ -61,6 +62,7 @@ Each module has an example that works in [`examples`](examples): the tests run a
 - **From a page**: `cloud.uploads.createGrant()` gives the address where a browser can send one file, and nothing else, without going through your server. The page uses any client of tus. The project has to allow it, and from which pages.
 - **Addresses**: a file starts private. `cloud.assets.setAccess([id], "PUBLIC")` publishes it, and then `cloud.media.getUrl(id)` is an address that never changes: keep it. If it is private, `cloud.media.getSignedUrl(id, { expiresIn: 300 })` gives one that stops working.
 - **Videos** are uploaded in the same way, and take minutes to be ready. Which files each one has depends on its profile, so do not take them for granted: `cloud.media.getUrl(id)` gives the HLS list or, if there is none, the MP4 of 720p.
+- **Webhooks**: `verifyWebhook({ body, headers, secret })` checks that a message is of the platform and from the last 5 minutes, and gives what happened. `body` is what arrived, as it arrived, and not the JSON that Express already read. The same message can come twice: with its `id`, do its work once.
 - **Lists**: `for await (const project of cloud.projects.list())` gets to all of them, and asks for each page when it is needed. To show only one, `await cloud.projects.list({ page: 2 }).page()`.
 - **Changes**: what other people can also change is changed with what you read, like `cloud.projects.update(project, { name })`. If somebody changed it since then, it is an `EditConflictError`, and nothing changes.
 
@@ -68,20 +70,21 @@ Each module has an example that works in [`examples`](examples): the tests run a
 
 Every error is a `CloudAssetS3Error`, with a `code` that never changes, the `status`, and the `requestId`, which is what to say when asking for help. Each class is something that a program can decide about, so nobody has to read the message.
 
-| Class                 | When                                                                         | What to do                                |
-| --------------------- | ---------------------------------------------------------------------------- | ----------------------------------------- |
-| `AuthenticationError` | The key does not exist, it expired, or somebody revoked it                   | Look at the key                           |
-| `AuthorizationError`  | The key cannot do that, or it is of another project                          | Ask for a key with that permission        |
-| `ValidationError`     | Something that you sent is not valid. `details` says each field and why      | Correct it                                |
-| `NotFoundError`       | It does not exist, or it is of another project: nobody says which            | Do not ask again                          |
-| `ConflictError`       | It cannot be done with what there already is                                 | Read `code`                               |
-| `EditConflictError`   | Somebody changed it since you read it. It is a `ConflictError` too           | Read it again, and send your change again |
-| `QuotaExceededError`  | The project has no room, or no minutes of video, left                        | Tell whoever runs the project             |
-| `RateLimitError`      | Too many requests in a minute, also after the retries                        | Wait `retryAfterSeconds`                  |
-| `UploadError`         | The file did not get there whole, its permission expired, or it was rejected | Ask for another file, or send it again    |
-| `ProcessingError`     | The asset is `FAILED`: its file could not be processed                       | Read `code`                               |
-| `NetworkError`        | There was no answer. If it was a change, it could have been done             | Try again later                           |
-| `TimeoutError`        | The answer took too long. If it was a change, it could have been done        | Try again later                           |
+| Class                      | When                                                                         | What to do                                |
+| -------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------- |
+| `AuthenticationError`      | The key does not exist, it expired, or somebody revoked it                   | Look at the key                           |
+| `AuthorizationError`       | The key cannot do that, or it is of another project                          | Ask for a key with that permission        |
+| `ValidationError`          | Something that you sent is not valid. `details` says each field and why      | Correct it                                |
+| `NotFoundError`            | It does not exist, or it is of another project: nobody says which            | Do not ask again                          |
+| `ConflictError`            | It cannot be done with what there already is                                 | Read `code`                               |
+| `EditConflictError`        | Somebody changed it since you read it. It is a `ConflictError` too           | Read it again, and send your change again |
+| `QuotaExceededError`       | The project has no room, or no minutes of video, left                        | Tell whoever runs the project             |
+| `RateLimitError`           | Too many requests in a minute, also after the retries                        | Wait `retryAfterSeconds`                  |
+| `UploadError`              | The file did not get there whole, its permission expired, or it was rejected | Ask for another file, or send it again    |
+| `ProcessingError`          | The asset is `FAILED`: its file could not be processed                       | Read `code`                               |
+| `WebhookVerificationError` | `verifyWebhook()`: the message is not of the platform, or it is not from now | Answer with a 400, and do nothing         |
+| `NetworkError`             | There was no answer. If it was a change, it could have been done             | Try again later                           |
+| `TimeoutError`             | The answer took too long. If it was a change, it could have been done        | Try again later                           |
 
 A code that this version does not know comes as a `CloudAssetS3Error`.
 

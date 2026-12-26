@@ -17,3 +17,5 @@ export const RateLimitError = CloudAssetS3;
 export const TimeoutError = CloudAssetS3;
 export const UploadError = CloudAssetS3;
 export const ValidationError = CloudAssetS3;
+export const verifyWebhook = CloudAssetS3;
+export const WebhookVerificationError = CloudAssetS3;

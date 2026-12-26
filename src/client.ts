@@ -9,6 +9,7 @@ import { Profiles } from "./profiles.js";
 import { Projects } from "./projects.js";
 import { Uploads } from "./uploads.js";
 import { Users } from "./users.js";
+import { Webhooks } from "./webhooks.js";
 
 /**
  * The platform, as one application sees it. Create one and use it everywhere.
@@ -30,6 +31,7 @@ export class CloudAssetS3 {
   readonly folders: Folders;
   readonly profiles: Profiles;
   readonly jobs: Jobs;
+  readonly webhooks: Webhooks;
   readonly projects: Projects;
   readonly apiKeys: ApiKeys;
   readonly users: Users;
@@ -46,6 +48,7 @@ export class CloudAssetS3 {
     this.folders = new Folders(connection);
     this.profiles = new Profiles(connection);
     this.jobs = new Jobs(connection);
+    this.webhooks = new Webhooks(connection);
     this.projects = new Projects(connection);
     this.apiKeys = new ApiKeys(connection);
     this.users = new Users(connection);

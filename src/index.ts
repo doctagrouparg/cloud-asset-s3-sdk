@@ -32,3 +32,10 @@ export type { FileOptions, ImageType, VideoType } from "./source.js";
 export type { UploadOptions } from "./upload.js";
 export type { GrantOptions, ResumeOptions, UploadGrant } from "./uploads.js";
 export type { InvitedUser, NewUser, PasswordLink, UserChanges } from "./users.js";
+export {
+  type ReceivedWebhook,
+  verifyWebhook,
+  type WebhookMessage,
+  WebhookVerificationError,
+} from "./verify-webhook.js";
+export type { NewWebhook, WebhookChanges, WebhookWithSecret } from "./webhooks.js";
