@@ -39,7 +39,10 @@ type Question<Operation extends Name> = Given<"path", Operations[Operation]["pat
     query?: Operations[Operation]["query"] | undefined;
     /** With it the API knows that it is the same request, so it can be repeated. */
     idempotencyKey?: string;
-  };
+  } & Pick<Attempts, "longestWaitMs" | "signal">;
+
+// The ones that go to the address of an upload.
+type UploadName = Extract<Name, `${string} /uploads/{id}${string}`>;
 
 export interface Answer<Operation extends Name> {
   data: Operations[Operation]["data"];
@@ -51,13 +54,18 @@ interface Attempts {
   canRepeat: boolean;
   // Without it, the one of the options.
   timeoutMs?: number;
+  // If the API says to wait more than this, nobody waits. Without it, as long as the time limit.
+  longestWaitMs?: number;
   signal?: AbortSignal | undefined;
 }
 
 const userAgent = `cloud-asset-s3/${version} (node ${process.versions.node})`;
 
-// The first wait. Each one is twice as long as the one before.
-const firstWait = 500;
+// Each wait is twice as long as the one before, with a part at random, so that many applications do not
+// come back at the same time.
+const waitAfter = (retry: number) => 500 * 2 ** retry * (0.5 + Math.random() / 2);
+
+export const waitBefore = (retry: number, signal?: AbortSignal) => wait(waitAfter(retry), signal);
 
 const check = (isFine: boolean, message: string) => {
   // Not a ValidationError: it is a mistake of the program, and it has nothing to do with a request.
@@ -116,6 +124,10 @@ export class Connection {
     return this.#options.projectId;
   }
 
+  get maxRetries() {
+    return this.#maxRetries;
+  }
+
   // The same ones, in another project, or in none.
   optionsFor(projectId: string | undefined): CloudAssetS3Options {
     return { ...this.#options, projectId };
@@ -131,7 +143,7 @@ export class Connection {
 
   async send<Operation extends Name>(
     name: Operation,
-    { path, query, body, idempotencyKey }: Question<Operation>,
+    { path, query, body, idempotencyKey, longestWaitMs, signal }: Question<Operation>,
   ): Promise<Answer<Operation>> {
     const { apiKey, projectId } = this.#options;
     const parts: Record<string, string> = path ?? {};
@@ -152,9 +164,27 @@ export class Connection {
         },
         ...(body && { body: JSON.stringify(body) }),
       },
-      { canRepeat: method === "GET" || idempotencyKey !== undefined },
+      {
+        canRepeat: method === "GET" || idempotencyKey !== undefined,
+        ...(longestWaitMs !== undefined && { longestWaitMs }),
+        signal,
+      },
     );
     return this.read(response);
+  }
+
+  // To the address of an upload. It is a permission by itself, so the key does not go.
+  sendTo(
+    name: UploadName,
+    url: string,
+    { headers = {}, body, ...attempts }: Pick<RequestInit, "headers" | "body"> & Attempts,
+  ): Promise<Reply> {
+    const address = name.endsWith("/complete") ? `${url}/complete` : url;
+    return this.fetch(
+      address,
+      { method: methodOf(name), headers, ...(body && { body }) },
+      attempts,
+    );
   }
 
   // What a good answer says.
@@ -173,10 +203,14 @@ export class Connection {
     });
   }
 
-  // It only returns a good answer. Any other thing is an error, after trying again what can be. It does
-  // not add the key: what goes to the address of an upload does not need it.
+  // It only returns a good answer. Any other thing is an error, after trying again what can be.
   async fetch(url: string, request: RequestInit, attempts: Attempts): Promise<Reply> {
-    const { canRepeat, signal, timeoutMs = this.#timeoutMs } = attempts;
+    const {
+      canRepeat,
+      signal,
+      timeoutMs = this.#timeoutMs,
+      longestWaitMs = this.#timeoutMs,
+    } = attempts;
     for (let retry = 0; ; retry++) {
       const { reply, error } = await attempt(url, request, timeoutMs, signal);
       if (reply) return reply;
@@ -187,10 +221,8 @@ export class Connection {
       if (retry >= this.#maxRetries || !(wasRejected || (canRepeat && isServerProblem)))
         throw error;
 
-      // With a part at random, so that many applications do not come back at the same time.
-      const own = firstWait * 2 ** retry * (0.5 + Math.random() / 2);
-      const ms = Math.max(own, (retryAfterSeconds ?? 0) * 1_000);
-      if (ms > this.#timeoutMs) throw error;
+      const ms = Math.max(waitAfter(retry), (retryAfterSeconds ?? 0) * 1_000);
+      if (ms > longestWaitMs) throw error;
       await wait(ms, signal);
     }
   }

@@ -44,7 +44,7 @@ Each module has an example that works in [`examples`](examples): the tests run a
 | Module     | What it does                                                                                                                                                       | Example                             |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
 | `assets`   | See, filter and move the files, and wait until one is ready                                                                                                        | [assets.ts](examples/assets.ts)     |
-| `images`   | The same, only with the images                                                                                                                                     | [assets.ts](examples/assets.ts)     |
+| `images`   | Upload one, from a file, from memory or from a stream; and see and filter only them                                                                                | [images.ts](examples/images.ts)     |
 | `folders`  | Create, see, rename and remove them                                                                                                                                | [folders.ts](examples/folders.ts)   |
 | `profiles` | What comes out of each image: its sizes and its quality, in versions                                                                                               | [profiles.ts](examples/profiles.ts) |
 | `jobs`     | The work that each file needs until it is ready, and trying it again                                                                                               | [jobs.ts](examples/jobs.ts)         |
@@ -53,6 +53,7 @@ Each module has an example that works in [`examples`](examples): the tests run a
 | `users`    | Invite, see, change and remove who enters the dashboard, their links to define a password, their sessions and their second factor. Only with a key of the platform | [users.ts](examples/users.ts)       |
 | `audit`    | Who did what, and when                                                                                                                                             | [audit.ts](examples/audit.ts)       |
 
+- **Uploads**: `cloud.images.upload({ file, idempotencyKey })` returns the asset without waiting until it is `READY`. `file` as a text is always the path of a local file, never an address: do not make it with what a user writes. A stream also has to say its `originalName`, its `contentType` and its `bytes`. Only one part of 8 MB is in memory at a time.
 - **Lists**: `for await (const project of cloud.projects.list())` gets to all of them, and asks for each page when it is needed. To show only one, `await cloud.projects.list({ page: 2 }).page()`.
 - **Changes**: what other people can also change is changed with what you read, like `cloud.projects.update(project, { name })`. If somebody changed it since then, it is an `EditConflictError`, and nothing changes.
 

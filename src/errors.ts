@@ -162,6 +162,13 @@ const toSeconds = (retryAfter: string | null) => {
   return Number.isNaN(wait) ? undefined : Math.max(0, wait);
 };
 
+// The answer to a HEAD has nothing inside. Only the ones that go to the address of an upload are like that.
+const withoutText: Record<number, { code: string; message: string }> = {
+  404: { code: "NOT_FOUND", message: "La carga no existe" },
+  409: { code: "CONFLICT", message: "El archivo de esa carga ya llegó" },
+  410: { code: "UPLOAD_EXPIRED", message: "La carga venció" },
+};
+
 // Of an answer that is not good. It can be a page of what is in front of the API, instead of a JSON.
 export const toApiError = ({
   status,
@@ -172,7 +179,7 @@ export const toApiError = ({
   headers: Headers;
   text: string;
 }) => {
-  const error = parse(text);
+  const error: ReturnType<typeof parse> | undefined = text ? parse(text) : withoutText[status];
   const { code, message, requestId, details } = error ?? {
     code: `HTTP_${status}`,
     message: `La API respondió con un ${status}, sin decir por qué`,

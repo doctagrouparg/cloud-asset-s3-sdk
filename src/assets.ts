@@ -2,6 +2,8 @@ import type { Asset, AssetDetail } from "./api.js";
 import type { Connection, Query } from "./connection.js";
 import { NotFoundError, ProcessingError, TimeoutError } from "./errors.js";
 import { listByCursor } from "./list.js";
+import type { ImageType, VideoType } from "./source.js";
+import { type UploadOptions, upload } from "./upload.js";
 import { wait } from "./wait.js";
 
 export type AssetsQuery = Query<"GET /assets">;
@@ -76,7 +78,7 @@ export class Assets {
 }
 
 /** Only the assets of one type. */
-export class AssetsOfType {
+class AssetsOfType<Type extends ImageType | VideoType> {
   readonly #connection: Connection;
   readonly #type: "IMAGE" | "VIDEO";
 
@@ -90,11 +92,27 @@ export class AssetsOfType {
     return listAssets(this.#connection, { ...query, type: this.#type });
   }
 
+  /**
+   * Uploads a file, by parts, and returns its asset without waiting until it is `READY`: that comes later,
+   * in a webhook or with `assets.waitUntilReady()`. If the connection is cut, it goes on where it was. If the
+   * platform does not accept the file, it is an `UploadError` with why.
+   */
+  upload(options: UploadOptions<Type>): Promise<Asset> {
+    return upload(this.#connection, this.#type, options);
+  }
+
   /** The same as `assets.get()`. If it is of the other type, it is a `NotFoundError`. */
   async get(id: string): Promise<AssetDetail> {
     const asset = await this.#connection.call("GET /assets/{id}", { path: { id } });
     if (asset.type === this.#type) return asset;
     const what = this.#type === "IMAGE" ? "una imagen" : "un video";
     throw new NotFoundError(`Ese asset no es ${what}`, { code: "NOT_FOUND" });
+  }
+}
+
+/** The images of the project. */
+export class Images extends AssetsOfType<ImageType> {
+  constructor(connection: Connection) {
+    super(connection, "IMAGE");
   }
 }
