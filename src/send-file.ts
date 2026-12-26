@@ -85,11 +85,12 @@ const sendParts = async (
       sent = partStart + part.length;
     } catch (error) {
       const isWorthIt = error instanceof CloudAssetS3Error && canGoOn(error);
-      if (!isWorthIt || failures >= connection.maxRetries) throw error;
+      if (!isWorthIt || connection.maxRetries === 0) throw error;
       await waitBefore(failures, signal);
-      failures++;
       ({ sent } = await getProgress(connection, url, signal));
       if (sent < partStart) throw error;
+      // It is counted after asking: a part that was cut could have left something there.
+      if (sent === before && ++failures > connection.maxRetries) throw error;
     }
     if (sent === before) continue;
     // As long as it goes on, however slowly, nobody gives up.

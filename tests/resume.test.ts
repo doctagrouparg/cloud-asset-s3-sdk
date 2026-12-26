@@ -122,17 +122,18 @@ test("the application can show how much it has done", async () => {
 });
 
 test("cancelling stops it, and nothing stays there", async () => {
-  const { cloud, uploads, sent } = await startUploads();
+  // The second part does not end: that is where somebody cancels.
+  const { cloud, uploads, sent } = await startUploads({ parts: ["fine", { instead: () => {} }] });
   const path = await createFile(randomFile(40 * MB));
 
   const { asset, cancel } = uploadWithCancel(cloud, path);
   const failure = errorOf(asset);
-  await vi.waitFor(() => expect(uploads()[0]?.arrived.length).toBeGreaterThan(0));
+  await vi.waitFor(() => expect(sent()).toHaveLength(2));
   cancel();
 
   expect(await failure).toMatchObject({ name: "AbortError" });
   expect(uploads()).toMatchObject([{ isWhole: false, isCancelled: true }]);
-  expect(sent().length).toBeLessThan(5);
+  expect(sent()).toHaveLength(2);
 });
 
 test("whoever cancels before it starts asks for nothing", async () => {
