@@ -224,9 +224,9 @@ export class Connection {
       if (retry >= this.#maxRetries || !(wasRejected || (canRepeat && isServerProblem)))
         throw error;
 
-      const ms = Math.max(waitAfter(retry), (retryAfterSeconds ?? 0) * 1_000);
-      if (ms > longestWaitMs) throw error;
-      await wait(ms, signal);
+      const askedMs = (retryAfterSeconds ?? 0) * 1_000;
+      if (askedMs > longestWaitMs) throw error;
+      await wait(Math.max(waitAfter(retry), askedMs), signal);
     }
   }
 }

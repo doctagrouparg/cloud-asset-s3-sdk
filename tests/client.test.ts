@@ -175,8 +175,7 @@ test("the address can have a path and end in a bar", async () => {
   const { baseUrl, questions } = await startApi({ "GET /assets/projects": { data: [] } });
   const connection = new Connection({ apiKey, baseUrl: `${baseUrl}/assets/` });
 
-  // What is in front of the API takes that path away.
-  await expect(connection.send("GET /projects", {})).rejects.toThrow();
+  expect(await connection.send("GET /projects", {})).toMatchObject({ data: [] });
   expect(questions[0]?.route).toBe("GET /assets/projects");
 });
 
