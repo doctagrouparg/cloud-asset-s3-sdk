@@ -1,0 +1,100 @@
+import type { Asset, AssetDetail } from "./api.js";
+import type { Connection, Query } from "./connection.js";
+import { NotFoundError, ProcessingError, TimeoutError } from "./errors.js";
+import { listByCursor } from "./list.js";
+import { wait } from "./wait.js";
+
+export type AssetsQuery = Query<"GET /assets">;
+
+export interface WaitOptions {
+  /** Until when. 10 minutes if you do not say it: a long video can need more. */
+  timeoutSeconds?: number | undefined;
+  /** To stop waiting. */
+  signal?: AbortSignal | undefined;
+}
+
+// How long between two questions, in milliseconds. A photo is ready at once, and a video is not.
+const firstWait = 500;
+const longestWait = 10_000;
+
+const listAssets = (connection: Connection, query: AssetsQuery) =>
+  listByCursor(query, (query) => connection.send("GET /assets", { query }));
+
+/** Every file of the project, images and videos. */
+export class Assets {
+  readonly #connection: Connection;
+
+  constructor(connection: Connection) {
+    this.#connection = connection;
+  }
+
+  /** From the newest to the oldest. What is in the trash only comes with `trashed: true`. */
+  list(query: AssetsQuery = {}) {
+    return listAssets(this.#connection, query);
+  }
+
+  /** With its files, its last changes and, if it is `FAILED`, why and if it can be tried again. */
+  get(id: string): Promise<AssetDetail> {
+    return this.#connection.call("GET /assets/{id}", { path: { id } });
+  }
+
+  /**
+   * To another folder or, with `null`, to none. If somebody changed the asset since you read it, nothing
+   * changes, and it is an `EditConflictError`.
+   */
+  move({ id, updatedAt }: Pick<Asset, "id" | "updatedAt">, folderId: string | null) {
+    return this.#connection.call("PATCH /assets/{id}", {
+      path: { id },
+      body: { folderId, updatedAt },
+    });
+  }
+
+  /**
+   * Waits until it is `READY`. If it ends in `FAILED`, it is a `ProcessingError` with why. It asks from time
+   * to time: to know it without asking, use a webhook.
+   */
+  async waitUntilReady(
+    id: string,
+    { timeoutSeconds = 600, signal }: WaitOptions = {},
+  ): Promise<AssetDetail> {
+    let left = timeoutSeconds * 1_000;
+    for (let ms = firstWait; ; ms = Math.min(ms * 2, longestWait)) {
+      const asset = await this.get(id);
+      if (asset.status === "READY") return asset;
+      if (asset.status === "FAILED") {
+        const { code = "PROCESSING_FAILED", message = "No se pudo procesar" } = asset.error ?? {};
+        throw new ProcessingError(message, { code });
+      }
+      if (left <= 0) {
+        throw new TimeoutError(`El asset no estuvo listo en ${timeoutSeconds} segundos`);
+      }
+      const next = Math.min(ms, left);
+      left -= next;
+      await wait(next, signal);
+    }
+  }
+}
+
+/** Only the assets of one type. */
+export class AssetsOfType {
+  readonly #connection: Connection;
+  readonly #type: "IMAGE" | "VIDEO";
+
+  constructor(connection: Connection, type: "IMAGE" | "VIDEO") {
+    this.#connection = connection;
+    this.#type = type;
+  }
+
+  /** From the newest to the oldest. What is in the trash only comes with `trashed: true`. */
+  list(query: Omit<AssetsQuery, "type"> = {}) {
+    return listAssets(this.#connection, { ...query, type: this.#type });
+  }
+
+  /** The same as `assets.get()`. If it is of the other type, it is a `NotFoundError`. */
+  async get(id: string): Promise<AssetDetail> {
+    const asset = await this.#connection.call("GET /assets/{id}", { path: { id } });
+    if (asset.type === this.#type) return asset;
+    const what = this.#type === "IMAGE" ? "una imagen" : "un video";
+    throw new NotFoundError(`Ese asset no es ${what}`, { code: "NOT_FOUND" });
+  }
+}

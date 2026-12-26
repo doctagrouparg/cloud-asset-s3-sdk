@@ -43,6 +43,11 @@ Each module has an example that works in [`examples`](examples): the tests run a
 
 | Module     | What it does                                                                                                                                                       | Example                             |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| `assets`   | See, filter and move the files, and wait until one is ready                                                                                                        | [assets.ts](examples/assets.ts)     |
+| `images`   | The same, only with the images                                                                                                                                     | [assets.ts](examples/assets.ts)     |
+| `folders`  | Create, see, rename and remove them                                                                                                                                | [folders.ts](examples/folders.ts)   |
+| `profiles` | What comes out of each image: its sizes and its quality, in versions                                                                                               | [profiles.ts](examples/profiles.ts) |
+| `jobs`     | The work that each file needs until it is ready, and trying it again                                                                                               | [jobs.ts](examples/jobs.ts)         |
 | `projects` | Create, see, change, enable and disable them. Only with a key of the platform                                                                                      | [projects.ts](examples/projects.ts) |
 | `apiKeys`  | Create, list, rotate and revoke the ones of a project. `apiKeys.platform` has the ones that work in all of them                                                    | [api-keys.ts](examples/api-keys.ts) |
 | `users`    | Invite, see, change and remove who enters the dashboard, their links to define a password, their sessions and their second factor. Only with a key of the platform | [users.ts](examples/users.ts)       |

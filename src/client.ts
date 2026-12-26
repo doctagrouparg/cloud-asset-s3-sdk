@@ -1,6 +1,10 @@
 import { ApiKeys } from "./api-keys.js";
+import { Assets, AssetsOfType } from "./assets.js";
 import { Audit } from "./audit.js";
 import { type CloudAssetS3Options, Connection } from "./connection.js";
+import { Folders } from "./folders.js";
+import { Jobs } from "./jobs.js";
+import { Profiles } from "./profiles.js";
 import { Projects } from "./projects.js";
 import { Users } from "./users.js";
 
@@ -16,6 +20,11 @@ import { Users } from "./users.js";
  */
 export class CloudAssetS3 {
   readonly #connection: Connection;
+  readonly assets: Assets;
+  readonly images: AssetsOfType;
+  readonly folders: Folders;
+  readonly profiles: Profiles;
+  readonly jobs: Jobs;
   readonly projects: Projects;
   readonly apiKeys: ApiKeys;
   readonly users: Users;
@@ -24,6 +33,11 @@ export class CloudAssetS3 {
   constructor(options: CloudAssetS3Options) {
     const connection = new Connection(options);
     this.#connection = connection;
+    this.assets = new Assets(connection);
+    this.images = new AssetsOfType(connection, "IMAGE");
+    this.folders = new Folders(connection);
+    this.profiles = new Profiles(connection);
+    this.jobs = new Jobs(connection);
     this.projects = new Projects(connection);
     this.apiKeys = new ApiKeys(connection);
     this.users = new Users(connection);
