@@ -1,2 +1,5 @@
-// Entry point of the package. The client arrives with block F2-12.
-export {};
+import "./node-only.js";
+
+export { CloudAssetS3 } from "./client.js";
+export type { CloudAssetS3Options } from "./connection.js";
+export { CloudAssetS3Error, NetworkError, TimeoutError } from "./errors.js";

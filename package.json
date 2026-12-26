@@ -12,6 +12,7 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "browser": "./dist/browser.js",
       "default": "./dist/index.js"
     }
   },
@@ -30,8 +31,9 @@
     }
   },
   "scripts": {
-    "lint": "biome ci .",
+    "lint": "biome ci . && node scripts/generate-api.ts --check",
     "lint:fix": "biome check --write .",
+    "api:generate": "node scripts/generate-api.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run && pnpm run test:24",
     "test:24": "pnpm dlx node@runtime:24.24.0 node_modules/vitest/vitest.mjs run",
