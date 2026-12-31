@@ -1,9 +1,10 @@
 {
-  "version": "74ef339b8726b3b400d5ce80a7253f4bd3f4681b",
+  "version": "ed581a0fce8109cc63975315dcaf07ce8dcc10c7",
   "pending": {
     "GET /projects/{id}/quotas": "CAS3-178",
     "PUT /projects/{id}/quotas": "CAS3-178",
     "GET /usage/quotas": "CAS3-178",
+    "GET /usage/daily": "CAS3-178",
     "DELETE /assets/{id}": "CAS3-178",
     "POST /assets/{id}/restore": "CAS3-178",
     "POST /assets/{id}/purge": "CAS3-178",

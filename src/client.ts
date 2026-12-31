@@ -2,6 +2,7 @@ import { ApiKeys } from "./api-keys.js";
 import { Assets, Images, Videos } from "./assets.js";
 import { Audit } from "./audit.js";
 import { type CloudAssetS3Options, Connection } from "./connection.js";
+import { Domains } from "./domains.js";
 import { Folders } from "./folders.js";
 import { Jobs } from "./jobs.js";
 import { Media } from "./media.js";
@@ -32,6 +33,7 @@ export class CloudAssetS3 {
   readonly profiles: Profiles;
   readonly jobs: Jobs;
   readonly webhooks: Webhooks;
+  readonly domains: Domains;
   readonly projects: Projects;
   readonly apiKeys: ApiKeys;
   readonly users: Users;
@@ -49,6 +51,7 @@ export class CloudAssetS3 {
     this.profiles = new Profiles(connection);
     this.jobs = new Jobs(connection);
     this.webhooks = new Webhooks(connection);
+    this.domains = new Domains(connection);
     this.projects = new Projects(connection);
     this.apiKeys = new ApiKeys(connection);
     this.users = new Users(connection);

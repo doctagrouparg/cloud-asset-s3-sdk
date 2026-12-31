@@ -6,6 +6,7 @@ export type { Access, AccessResult, AssetsQuery, WaitOptions } from "./assets.js
 export type { AuditQuery } from "./audit.js";
 export { CloudAssetS3 } from "./client.js";
 export type { CloudAssetS3Options } from "./connection.js";
+export type { NewDomain } from "./domains.js";
 export {
   AuthenticationError,
   AuthorizationError,
