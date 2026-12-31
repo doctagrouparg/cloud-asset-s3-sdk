@@ -13,6 +13,12 @@ export async function hide(cloud: CloudAssetS3, assetId: string) {
   return change?.result === "APPLIED";
 }
 
+// For when it was PENDING: if nobody sees it any more.
+export async function isHidden(cloud: CloudAssetS3, assetId: string) {
+  const { access, accessPending } = await cloud.assets.get(assetId);
+  return access === "PRIVATE" && !accessPending;
+}
+
 // The photo of somebody's document, for whoever has the right to see it, during five minutes.
 export async function showForAWhile(cloud: CloudAssetS3, assetId: string) {
   const { url, expiresAt } = await cloud.media.getSignedUrl(assetId, {
@@ -20,4 +26,17 @@ export async function showForAWhile(cloud: CloudAssetS3, assetId: string) {
     expiresIn: 300,
   });
   return { url, expiresAt };
+}
+
+// Private photos in a list, each one at least 320 pixels wide. It does not matter how the files of each
+// profile are called, nor how many there are.
+export async function showList(cloud: CloudAssetS3, assetIds: string[]) {
+  const urls = new Map<string, string>();
+  for (let start = 0; start < assetIds.length; start += 100) {
+    const some = assetIds.slice(start, start + 100);
+    for (const { assetId, url } of await cloud.media.getSignedUrls(some, { minWidth: 320 })) {
+      urls.set(assetId, url);
+    }
+  }
+  return urls;
 }

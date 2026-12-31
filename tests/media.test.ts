@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { hide, publish, showForAWhile } from "../examples/media.js";
+import { hide, isHidden, publish, showForAWhile, showList } from "../examples/media.js";
+import type { SignedUrlOptions } from "../src/index.js";
 import { type Answer, cut, error, errorOf, startApi } from "./api.js";
 
 const address = "https://media.ejemplo.test/a1";
@@ -39,6 +40,18 @@ test("the example publishes a photo, shows it, and hides it", async () => {
   });
 });
 
+test("what was just hidden says if somebody can still see it", async () => {
+  const asset = (access: string, accessPending: boolean) => ({
+    data: { id: "a1", access, accessPending },
+  });
+  const { cloud } = await startApi({
+    "GET /assets/a1": [asset("PUBLIC", false), asset("PRIVATE", true), asset("PRIVATE", false)],
+  });
+  expect(await isHidden(cloud, "a1")).toBe(false);
+  expect(await isHidden(cloud, "a1")).toBe(false);
+  expect(await isHidden(cloud, "a1")).toBe(true);
+});
+
 test("without saying which file, it is optimized or, if there is none, the biggest", async () => {
   const { cloud } = await startApi({
     "GET /assets/a1": image(["thumb", "optimized", "large"]),
@@ -76,6 +89,57 @@ test("the temporary addresses of several assets are one request, and they can be
     { assetIds: ["a1", "a2"], expiresIn: 60 },
     { assetId: "a1" },
   ]);
+});
+
+test("the photos of a list are asked for by their width, 100 at a time", async () => {
+  const { cloud, questions } = await startApi({
+    "POST /media-tokens": ({ body }) => ({
+      status: 201,
+      data: (body as { assetIds: string[] }).assetIds.map((assetId) => ({
+        assetId,
+        url: `${address}/${assetId}`,
+        expiresAt: "",
+      })),
+    }),
+  });
+  const ids = Array.from({ length: 101 }, (_, index) => `a${index}`);
+
+  const urls = await showList(cloud, ids);
+
+  expect([...urls.keys()]).toEqual(ids);
+  expect(urls.get("a100")).toBe(`${address}/a100`);
+  expect(questions.map(({ body }) => body)).toEqual([
+    { assetIds: ids.slice(0, 100), minWidth: 320 },
+    { assetIds: ["a100"], minWidth: 320 },
+  ]);
+});
+
+test("a file is asked for by its name or by its width, and with both the API says no", async () => {
+  const { cloud, questions } = await startApi({
+    "POST /media-tokens": {
+      status: 400,
+      error: { code: "VALIDATION_ERROR", details: [{ field: "minWidth", message: "No los dos" }] },
+    },
+  });
+
+  // @ts-expect-error: from JavaScript nobody checks it.
+  const both: SignedUrlOptions = { variant: "large", minWidth: 320 };
+  expect(await errorOf(cloud.media.getSignedUrl("a1", both))).toMatchObject({
+    name: "ValidationError",
+    details: [{ field: "minWidth" }],
+  });
+  expect(questions[0]?.body).toEqual({ assetIds: ["a1"], variant: "large", minWidth: 320 });
+});
+
+test("a key that can ask for addresses, and not revoke them, is told what it needs", async () => {
+  const message = "La API key no tiene el permiso media:revoke";
+  const { cloud } = await startApi({
+    "POST /media-tokens/revoke": error(403, "MISSING_SCOPE", message),
+  });
+  expect(await errorOf(cloud.media.revoke("a1"))).toMatchObject({
+    name: "AuthorizationError",
+    message,
+  });
 });
 
 test.each([

@@ -62,7 +62,8 @@ export class Assets {
 
   /**
    * With `PUBLIC`, anybody who has the address sees them. With `PRIVATE`, nobody does. Up to 100 at once: it
-   * says what happened with each one, and one that does not exist does not stop the others.
+   * says what happened with each one, and one that does not exist does not stop the others. If it is `PENDING`
+   * it is saved, and the asset has `accessPending` until it is done.
    */
   setAccess(assetIds: string[], access: Access): Promise<AccessResult[]> {
     return this.#connection.call("POST /assets/access", { body: { assetIds, access } });

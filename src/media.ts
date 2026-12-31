@@ -10,10 +10,19 @@ export interface VariantOptions {
   variant?: string | undefined;
 }
 
-export interface SignedUrlOptions extends VariantOptions {
+export interface WidthOptions {
+  /**
+   * For a list of photos, instead of `variant`: the smallest image that is at least that wide, in pixels, or
+   * the biggest if none is. That way it works with any profile. Of a video, it is one of its images.
+   */
+  minWidth?: number | undefined;
+}
+
+/** Which file is said with `variant` or with `minWidth`, but not with both. */
+export type SignedUrlOptions = {
   /** In how many seconds it stops working. An hour at most. Without it, 5 minutes, or an hour for a video. */
   expiresIn?: number | undefined;
-}
+} & ((VariantOptions & { minWidth?: undefined }) | (WidthOptions & { variant?: undefined }));
 
 type Variant = AssetDetail["variants"][number];
 
@@ -71,16 +80,20 @@ export class Media {
 
   /** The ones of up to 100 assets. All of them, or none and an error. */
   getSignedUrls(assetIds: string[], options: SignedUrlOptions = {}): Promise<MediaToken[]> {
-    const { variant, expiresIn } = options;
+    const { variant, minWidth, expiresIn } = options;
     const body: Body<"POST /media-tokens"> = {
       assetIds,
       ...(variant !== undefined && { variant }),
+      ...(minWidth !== undefined && { minWidth }),
       ...(expiresIn !== undefined && { expiresIn }),
     };
     return this.#connection.call("POST /media-tokens", { body });
   }
 
-  /** All the temporary addresses of an asset stop working, also the ones that did not expire. */
+  /**
+   * All the temporary addresses of an asset stop working, also the ones that did not expire. The key needs
+   * `media:revoke`, which is not the same as `media:sign`, the one to ask for them.
+   */
   revoke(assetId: string): Promise<Data<"POST /media-tokens/revoke">> {
     return this.#connection.call("POST /media-tokens/revoke", { body: { assetId } });
   }

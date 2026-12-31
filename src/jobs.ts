@@ -10,7 +10,10 @@ export class Jobs {
     this.#connection = connection;
   }
 
-  /** From the newest to the oldest. Its `.page()` also says how many wait for their turn. */
+  /**
+   * From the newest to the oldest, each one with the name of its file and, in `canRetry`, if it can be tried
+   * again. Its `.page()` also says how many wait for their turn.
+   */
   list(query: Query<"GET /processing/jobs"> = {}) {
     return listByCursor(query, (query) => this.#connection.send("GET /processing/jobs", { query }));
   }

@@ -32,7 +32,7 @@ export {
 } from "./errors.js";
 export type { NewFolder } from "./folders.js";
 export type { List, Page } from "./list.js";
-export type { SignedUrlOptions, VariantOptions } from "./media.js";
+export type { SignedUrlOptions, VariantOptions, WidthOptions } from "./media.js";
 export type { ImageRules, NewImageProfile, NewVideoProfile, VideoRules } from "./profiles.js";
 export type { NewProject, ProjectChanges, QuotaLimits } from "./projects.js";
 export type { SendOptions, UploadProgress } from "./send-file.js";

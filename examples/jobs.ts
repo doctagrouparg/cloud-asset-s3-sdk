@@ -1,16 +1,22 @@
 import { type CloudAssetS3, ConflictError } from "cloud-asset-s3";
 
-// Tries again everything that failed and can still end well.
+// Tries again everything that failed and can still end well. It returns the names of the other files, which
+// have to be uploaded again.
 export async function retryFailed(cloud: CloudAssetS3) {
-  let retried = 0;
-  for await (const { id } of cloud.jobs.list({ status: "FAILED" })) {
-    try {
-      await cloud.jobs.retry(id);
-      retried++;
-    } catch (error) {
-      // Its file is not valid, or it is not kept any more.
-      if (!(error instanceof ConflictError)) throw error;
-    }
+  const lost: string[] = [];
+  for await (const { id, originalName, canRetry } of cloud.jobs.list({ status: "FAILED" })) {
+    if (!canRetry || !(await retry(cloud, id))) lost.push(originalName);
   }
-  return retried;
+  return lost;
+}
+
+async function retry(cloud: CloudAssetS3, id: string) {
+  try {
+    await cloud.jobs.retry(id);
+    return true;
+  } catch (error) {
+    // Its original is not there any more. One like that does not stop the others.
+    if (error instanceof ConflictError) return false;
+    throw error;
+  }
 }
