@@ -12,7 +12,10 @@ export class Folders {
     this.#connection = connection;
   }
 
-  /** All of them or, with `parentId`, only the ones that are right inside that one. */
+  /**
+   * All of them or, with `parentId`, only the ones that are right inside that one. With `search`, the ones
+   * that have that text in their name. They go by name, with `2` before `10`.
+   */
   list(query: Query<"GET /folders"> = {}) {
     return listByPage(query, (query) => this.#connection.send("GET /folders", { query }));
   }
@@ -34,6 +37,22 @@ export class Folders {
     return this.#connection.call("PATCH /folders/{id}", {
       path: { id },
       body: { name, updatedAt },
+    });
+  }
+
+  /**
+   * Inside another one or, with `null`, in none. It goes with everything that it has inside, and only their
+   * paths change: no ID and no address of a file does. If there is already one with that name there, it is a
+   * `ConflictError`, and it is a `ValidationError` if it would end inside itself, or with more than ten
+   * levels. If somebody changed it since you read it, nothing changes, and it is an `EditConflictError`.
+   */
+  move(
+    { id, updatedAt }: Pick<Folder, "id" | "updatedAt">,
+    parentId: string | null,
+  ): Promise<Folder> {
+    return this.#connection.call("PATCH /folders/{id}", {
+      path: { id },
+      body: { parentId, updatedAt },
     });
   }
 

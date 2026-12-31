@@ -210,7 +210,7 @@ export type Folder = {
   /** Null if it is in none */
   parentId: string | null;
   name: string;
-  /** Where it is, like productos/1234. It changes when one of its folders gets another name. The ID never does */
+  /** Where it is, like productos/1234. It changes when one of its folders gets another name or goes to another place. The ID never does */
   path: string;
   createdAt: string;
   /** It goes in the next change */
@@ -1057,6 +1057,8 @@ export interface Operations {
     query: {
       /** Only the ones that are right inside that folder, or root for the ones that are in none. Without it, all of them */
       parentId?: string;
+      /** Any part of the name, with capitals or without them */
+      search?: string;
       page?: number;
       pageSize?: number;
     };
@@ -1099,6 +1101,8 @@ export interface Operations {
       updatedAt: string;
       /** No other one in the same place can have it, not even with other capitals */
       name?: string;
+      /** The folder that it goes in now, with everything that it has inside. With null, in none. Without it, it stays where it is */
+      parentId?: string | null;
     };
     data: Folder;
     meta: Record<string, never>;
@@ -1124,12 +1128,14 @@ export interface Operations {
       search?: string;
       /** With true, the ones that are in the trash, and only those. The other filters work the same */
       trashed?: boolean;
+      /** With name, from A to Z by the original name, with photo-2 before photo-10. Without it, from the newest to the oldest */
+      sort?: "newest" | "name";
       /** From that moment on */
       from?: string;
       /** Before that moment */
       to?: string;
       limit?: number;
-      /** The nextCursor of the previous page */
+      /** The nextCursor of the previous page. It only works with the same sort */
       cursor?: string;
     };
     body: undefined;
@@ -1407,7 +1413,7 @@ export interface Operations {
       bytes: number;
       /** Its SHA-256, in hexadecimal. It tells apart two files that weigh the same */
       checksum?: string;
-      /** The ID of a folder, or its path, like productos/1234. The path does not work any more when one of its folders gets another name, and the ID does */
+      /** The ID of a folder, or its path, like productos/1234. The path does not work any more when one of its folders gets another name or goes to another place, and the ID does */
       folder?: string;
       /** To create the folders of that path that do not exist. It also needs folders:write. Without it, the answer is a 404 */
       createFolder?: boolean;

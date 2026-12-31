@@ -7,6 +7,15 @@ export async function weighImages(cloud: CloudAssetS3) {
   return bytes;
 }
 
+// The names of what is in a folder, as a person would look for them.
+export async function listNames(cloud: CloudAssetS3, folderId: string) {
+  const names: string[] = [];
+  for await (const { originalName } of cloud.assets.list({ folderId, sort: "name" })) {
+    names.push(originalName);
+  }
+  return names;
+}
+
 // What did not end well, and what can be done about it.
 export async function tellFailures(cloud: CloudAssetS3) {
   const lines: string[] = [];
