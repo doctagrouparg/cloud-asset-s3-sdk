@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
-import { tellFailures, weighImages } from "../examples/assets.js";
-import { putAway } from "../examples/folders.js";
+import { listNames, tellFailures, weighImages } from "../examples/assets.js";
+import { archive, putAway } from "../examples/folders.js";
 import { retryFailed } from "../examples/jobs.js";
 import { useMyProfile } from "../examples/profiles.js";
 import { wait } from "../src/wait.js";
@@ -21,7 +21,7 @@ const manyAssets = ({ query }: Question): Answer => {
   const start = Number(query.cursor ?? 0);
   const end = Math.min(start + Number(query.limit), 120);
   const data = Array.from({ length: end - start }, (_, index) =>
-    asset(`a${start + index}`, { bytes: 10 }),
+    asset(`a${start + index}`, { bytes: 10, originalName: `foto-${start + index}.jpg` }),
   );
   return { data, meta: end < 120 ? { nextCursor: `${end}` } : {} };
 };
@@ -33,6 +33,23 @@ test("120 images come without the application knowing about cursors", async () =
   expect(questions.map(({ query }) => query)).toEqual([
     { status: "READY", type: "IMAGE", limit: "100" },
     { status: "READY", type: "IMAGE", limit: "100", cursor: "100" },
+  ]);
+});
+
+test("120 files by name come in that order, and every page asks for the same one", async () => {
+  const { cloud, questions } = await startApi({ "GET /assets": manyAssets });
+
+  const names = await listNames(cloud, "f1");
+
+  expect(names).toEqual(Array.from({ length: 120 }, (_, index) => `foto-${index}.jpg`));
+  expect(questions.map(({ query }) => query)).toEqual([
+    { folderId: "f1", sort: "name", limit: "100" },
+    { folderId: "f1", sort: "name", limit: "100", cursor: "100" },
+  ]);
+  for (const list of [cloud.images, cloud.videos]) await list.list({ sort: "name" }).page();
+  expect(questions.slice(2).map(({ query }) => query)).toEqual([
+    { sort: "name", type: "IMAGE" },
+    { sort: "name", type: "VIDEO" },
   ]);
 });
 
@@ -111,6 +128,54 @@ test("what is in no folder is put in one, and it is created if it is missing", a
     "PATCH /assets/a2",
   ]);
   expect(questions[3]?.body).toEqual({ folderId: "f2", updatedAt });
+});
+
+test("a folder is found by its name, and moved with what it was read", async () => {
+  const folder = (id: string, name: string) => ({ id, name, path: name.toLowerCase(), updatedAt });
+  const { cloud, questions } = await startApi({
+    "GET /folders": ({ query }) => {
+      const found = [folder("f1", "Zapatillas"), folder("f2", "Zapatillas rojas")];
+      const old = [folder("f9", "Archivo")];
+      const data = { "Zapatillas rojas": found.slice(1), Zapatillas: found, Archivo: old };
+      return { data: data[query.search as keyof typeof data] ?? [], meta: onePage };
+    },
+    "PATCH /folders/f2": { data: { ...folder("f2", "Zapatillas rojas"), path: "archivo/x" } },
+  });
+
+  expect(await archive(cloud, "Zapatillas rojas")).toBe("archivo/x");
+  expect(questions.map(({ route, query }) => [route, query.search, query.parentId])).toEqual([
+    ["GET /folders", "Zapatillas rojas", undefined],
+    ["GET /folders", "Archivo", "root"],
+    ["PATCH /folders/f2", undefined, undefined],
+  ]);
+  expect(questions[2]?.body).toEqual({ parentId: "f9", updatedAt });
+  expect(await archive(cloud, "Remeras")).toBeNull();
+  expect((await cloud.folders.list({ search: "Remeras" }).page()).items).toEqual([]);
+});
+
+test("a folder goes to none with null, and nothing moves it twice", async () => {
+  const folder = { id: "f1", updatedAt };
+  const { cloud, questions } = await startApi({
+    "PATCH /folders/f1": [{ data: { ...folder, parentId: null } }, cut, { data: folder }],
+  });
+
+  expect(await cloud.folders.move(folder, null)).toMatchObject({ parentId: null });
+  expect(questions[0]?.body).toEqual({ parentId: null, updatedAt });
+  // It could have been moved, so it is not sent again.
+  expect(await errorOf(cloud.folders.move(folder, "f2"))).toMatchObject({ name: "NetworkError" });
+  expect(questions).toHaveLength(2);
+});
+
+test.each([
+  [409, "EDIT_CONFLICT", "EditConflictError"],
+  [409, "CONFLICT", "ConflictError"],
+  [400, "VALIDATION_ERROR", "ValidationError"],
+  [404, "NOT_FOUND", "NotFoundError"],
+])("a folder that cannot be moved is a %i %s, which is a %s", async (status, code, name) => {
+  const { cloud, questions } = await startApi({ "PATCH /folders/f1": error(status, code) });
+
+  expect(await errorOf(cloud.folders.move({ id: "f1", updatedAt }, "f2"))).toMatchObject({ name });
+  expect(questions).toHaveLength(1);
 });
 
 test("a folder is created once, renamed and removed", async () => {

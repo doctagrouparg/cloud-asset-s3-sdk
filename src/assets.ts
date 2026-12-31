@@ -36,7 +36,10 @@ export class Assets {
     this.#connection = connection;
   }
 
-  /** From the newest to the oldest. What is in the trash only comes with `trashed: true`. */
+  /**
+   * From the newest to the oldest or, with `sort: "name"`, by name. What is in the trash only comes with
+   * `trashed: true`.
+   */
   list(query: AssetsQuery = {}) {
     return listAssets(this.#connection, query);
   }
@@ -125,7 +128,10 @@ class AssetsOfType<Type extends ImageType | VideoType> {
     this.#type = type;
   }
 
-  /** From the newest to the oldest. What is in the trash only comes with `trashed: true`. */
+  /**
+   * From the newest to the oldest or, with `sort: "name"`, by name. What is in the trash only comes with
+   * `trashed: true`.
+   */
   list(query: Omit<AssetsQuery, "type"> = {}) {
     return listAssets(this.#connection, { ...query, type: this.#type });
   }
