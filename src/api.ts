@@ -12,6 +12,7 @@ export type ProjectScope =
   | "folders:read"
   | "folders:write"
   | "media:sign"
+  | "media:revoke"
   | "profiles:read"
   | "profiles:write"
   | "jobs:read"
@@ -35,6 +36,7 @@ export type Permission =
   | "folders:read"
   | "folders:write"
   | "media:sign"
+  | "media:revoke"
   | "profiles:read"
   | "profiles:write"
   | "jobs:read"
@@ -223,6 +225,8 @@ export type Asset = {
   /** It can only be delivered when it is READY */
   status: Open<"UPLOADING" | "QUEUED" | "PROCESSING" | "READY" | "FAILED">;
   access: Open<"PRIVATE" | "PUBLIC">;
+  /** If the files do not know yet its last change of access, or that it went to the trash: it is done by itself, and until then they are seen as before */
+  accessPending: boolean;
   /** Null if it is in none. In the trash, the one where it was: it goes back there or, if that one is not there any more, to none */
   folderId: string | null;
   /** Only to show it */
@@ -270,6 +274,8 @@ export type AssetDetail = {
   /** It can only be delivered when it is READY */
   status: Open<"UPLOADING" | "QUEUED" | "PROCESSING" | "READY" | "FAILED">;
   access: Open<"PRIVATE" | "PUBLIC">;
+  /** If the files do not know yet its last change of access, or that it went to the trash: it is done by itself, and until then they are seen as before */
+  accessPending: boolean;
   /** Null if it is in none. In the trash, the one where it was: it goes back there or, if that one is not there any more, to none */
   folderId: string | null;
   /** Only to show it */
@@ -414,6 +420,8 @@ export type VideoProfile = {
 export type Job = {
   id: string;
   assetId: string;
+  /** The one of its asset. Only to show it */
+  originalName: string;
   type: Open<"IMAGE" | "VIDEO">;
   /** One that fails for something that can pass is QUEUED again. It is FAILED when there are no more attempts, or when trying again would be the same */
   status: Open<"QUEUED" | "RUNNING" | "COMPLETED" | "FAILED">;
@@ -439,6 +447,8 @@ export type Job = {
     >;
     message: string;
   } | null;
+  /** If it is FAILED and it could end well with another try. It stops being true a day later, when its original is not kept any more, and while its asset is in the trash */
+  canRetry: boolean;
   createdAt: string;
   /** Since when it waits. It changes when somebody tries it again */
   queuedAt: string;
@@ -1229,6 +1239,8 @@ export interface Operations {
       assetIds: string[];
       /** Which file of each one. Without it, optimized for an image and, for a video, hls or, if it has none, 720p. If there is no such one either, the biggest */
       variant?: string;
+      /** Instead of variant, for a list of them: the smallest image of each one that is at least that wide, in pixels. If none is, the biggest one. Of a video, one of its images */
+      minWidth?: number;
       /** In how many seconds they stop working. Without it, 5 minutes for an image and an hour for a video */
       expiresIn?: number;
     };

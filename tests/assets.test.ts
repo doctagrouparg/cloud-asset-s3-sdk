@@ -225,18 +225,28 @@ test("a profile is created, or gets another version", async () => {
 test("everything that failed is tried again, except what cannot end well", async () => {
   const { cloud, questions } = await startApi({
     "GET /processing/jobs": {
-      data: [{ id: "j1" }, { id: "j2" }],
+      data: [
+        { id: "j1", originalName: "frente.jpg", canRetry: false },
+        { id: "j2", originalName: "fondo.jpg", canRetry: true },
+        { id: "j3", originalName: "tapa.jpg", canRetry: true },
+      ],
       meta: { waiting: 3, waitingSince: updatedAt },
     },
     "GET /processing/jobs/j1": { data: { id: "j1", status: "QUEUED" } },
-    "POST /processing/jobs/j1/retry": error(409, "CONFLICT"),
-    "POST /processing/jobs/j2/retry": { data: { id: "j2", status: "QUEUED" } },
+    // It is not there any more, although it was not known yet.
+    "POST /processing/jobs/j2/retry": error(409, "CONFLICT"),
+    "POST /processing/jobs/j3/retry": { data: { id: "j3", status: "QUEUED" } },
   });
 
-  expect(await retryFailed(cloud)).toBe(1);
+  expect(await retryFailed(cloud)).toEqual(["frente.jpg", "fondo.jpg"]);
+  expect(questions.map(({ route }) => route)).toEqual([
+    "GET /processing/jobs",
+    "POST /processing/jobs/j2/retry",
+    "POST /processing/jobs/j3/retry",
+  ]);
   expect(questions[0]?.query).toEqual({ status: "FAILED", limit: "100" });
   expect(await cloud.jobs.get("j1")).toMatchObject({ status: "QUEUED" });
-  expect(await cloud.jobs.list().page()).toMatchObject({ waiting: 3, items: [{}, {}] });
+  expect(await cloud.jobs.list().page()).toMatchObject({ waiting: 3, items: [{}, {}, {}] });
 });
 
 const waits = () => vi.mocked(wait).mock.calls.map(([ms]) => ms);
