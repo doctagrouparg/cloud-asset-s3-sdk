@@ -8,7 +8,9 @@ import { Jobs } from "./jobs.js";
 import { Media } from "./media.js";
 import { Profiles } from "./profiles.js";
 import { Projects } from "./projects.js";
+import { Settings } from "./settings.js";
 import { Uploads } from "./uploads.js";
+import { Usage } from "./usage.js";
 import { Users } from "./users.js";
 import { Webhooks } from "./webhooks.js";
 
@@ -34,10 +36,12 @@ export class CloudAssetS3 {
   readonly jobs: Jobs;
   readonly webhooks: Webhooks;
   readonly domains: Domains;
+  readonly usage: Usage;
   readonly projects: Projects;
   readonly apiKeys: ApiKeys;
   readonly users: Users;
   readonly audit: Audit;
+  readonly settings: Settings;
 
   constructor(options: CloudAssetS3Options) {
     const connection = new Connection(options);
@@ -52,10 +56,12 @@ export class CloudAssetS3 {
     this.jobs = new Jobs(connection);
     this.webhooks = new Webhooks(connection);
     this.domains = new Domains(connection);
+    this.usage = new Usage(connection);
     this.projects = new Projects(connection);
     this.apiKeys = new ApiKeys(connection);
     this.users = new Users(connection);
     this.audit = new Audit(connection);
+    this.settings = new Settings(connection);
   }
 
   /**
