@@ -11,6 +11,9 @@ export type AssetsQuery = Query<"GET /assets">;
 export type Access = Body<"POST /assets/access">["access"];
 export type AccessResult = Data<"POST /assets/access">[number];
 
+export type TrashedAsset = Data<"DELETE /assets/{id}">;
+export type PurgedAsset = Data<"POST /assets/{id}/purge">;
+
 export interface WaitOptions {
   /** Until when. 10 minutes if you do not say it: a long video can need more. */
   timeoutSeconds?: number | undefined;
@@ -60,6 +63,30 @@ export class Assets {
    */
   setAccess(assetIds: string[], access: Access): Promise<AccessResult[]> {
     return this.#connection.call("POST /assets/access", { body: { assetIds, access } });
+  }
+
+  /**
+   * To the trash: from then on nobody sees it. `asset.purgeAt` says until when it can be restored, 30 days
+   * later. Doing it twice is doing it once.
+   */
+  remove(id: string): Promise<TrashedAsset> {
+    return this.#connection.call("DELETE /assets/{id}", { path: { id } });
+  }
+
+  /**
+   * Takes it out of the trash, always private. It goes to the folder where it was or, if that one does not
+   * exist any more, to none. If it was purged, it is a `NotFoundError` or a `ConflictError`.
+   */
+  restore(id: string): Promise<TrashedAsset> {
+    return this.#connection.call("POST /assets/{id}/restore", { path: { id } });
+  }
+
+  /**
+   * Deletes for good one that is in the trash, without waiting for the 30 days. Nobody can take it back. If
+   * it is not in the trash, or its processing is not over, it is a `ConflictError`.
+   */
+  purge(id: string): Promise<PurgedAsset> {
+    return this.#connection.call("POST /assets/{id}/purge", { path: { id } });
   }
 
   /**

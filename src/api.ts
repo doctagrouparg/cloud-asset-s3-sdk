@@ -91,6 +91,8 @@ export type ManagedUser = {
   enabled: boolean;
   /** If not, they did not define it yet, and they cannot sign in */
   hasPassword: boolean;
+  /** If they sign in with a second factor */
+  mfaEnabled: boolean;
   lastLoginAt: string | null;
   createdAt: string;
   /** It goes in the next change */
@@ -187,6 +189,19 @@ export type ApiKey = {
   };
   /** The key whose place it takes. Null if it takes the one of none */
   rotatedFromId: string | null;
+  createdAt: string;
+};
+
+export type ProjectDomain = {
+  id: string;
+  /** In lower case */
+  name: string;
+  /** Only an ACTIVE one delivers the files of the project. It is PENDING until it is verified */
+  status: Open<"PENDING" | "ACTIVE">;
+  /** Why the last check failed. Null if it did not, or if there was none. An ACTIVE one can have it, and still delivers */
+  error: string | null;
+  /** Null if it was never checked */
+  checkedAt: string | null;
   createdAt: string;
 };
 
@@ -473,6 +488,30 @@ export type WebhookDelivery = {
     /** How the answer starts, up to 1,000 characters */
     response: string | null;
   }[];
+};
+
+export type UsageDay = {
+  /** The one of Argentina */
+  day: string;
+  /** What the files of the project weighed at the end of the day. Null until the day is added up, at 0:30 of the next one */
+  storageBytes: number | null;
+  /** How many it had at the end of the day. Null until the day is added up, at 0:30 of the next one */
+  assets: number | null;
+  /** How many files arrived, also the ones that were of no use */
+  uploads: number;
+  /** What the originals of the assets that were ready weighed */
+  processedBytes: number;
+  /** How long the videos that were ready are */
+  videoMinutes: number;
+  /** How long the last attempt of each job that ended took */
+  processingMs: number;
+  completedJobs: number;
+  failedJobs: number;
+  /** How many times a file was handed over. It is updated every hour, also today */
+  deliveries: number;
+  deliveredBytes: number;
+  /** How many times it was not, like with an address that expired */
+  deniedDeliveries: number;
 };
 
 export type PlatformLimits = {
@@ -969,6 +1008,48 @@ export interface Operations {
       /** The whole key. No other answer has it */
       key: string;
     };
+    meta: Record<string, never>;
+  };
+  "GET /domains": {
+    path: undefined;
+    query: {
+      page?: number;
+      pageSize?: number;
+    };
+    body: undefined;
+    data: ProjectDomain[];
+    meta: {
+      /** How many there are in all the pages */
+      total: number;
+      totalPages: number;
+    };
+  };
+  "POST /domains": {
+    path: undefined;
+    query: undefined;
+    body: {
+      /** Only the name, like cdn.example.com. It has to be in the Cloudflare account */
+      name: string;
+    };
+    data: ProjectDomain;
+    meta: Record<string, never>;
+  };
+  "DELETE /domains/{id}": {
+    path: {
+      id: string;
+    };
+    query: undefined;
+    body: undefined;
+    data: null;
+    meta: Record<string, never>;
+  };
+  "POST /domains/{id}/verify": {
+    path: {
+      id: string;
+    };
+    query: undefined;
+    body: undefined;
+    data: ProjectDomain;
     meta: Record<string, never>;
   };
   "GET /folders": {
@@ -1529,6 +1610,18 @@ export interface Operations {
     query: undefined;
     body: undefined;
     data: Quotas;
+    meta: Record<string, never>;
+  };
+  "GET /usage/daily": {
+    path: undefined;
+    query: {
+      /** The first day, like 2026-12-01. If it is missing, 29 days before the last one */
+      from?: string;
+      /** The last day, which is in the answer too. If it is missing, today */
+      to?: string;
+    };
+    body: undefined;
+    data: UsageDay[];
     meta: Record<string, never>;
   };
   "GET /audit-logs": {
