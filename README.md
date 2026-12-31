@@ -1,8 +1,8 @@
 # cloud-asset-s3-sdk
 
-Official Node.js SDK for cloud-asset-s3, the media asset management, optimization, and delivery platform for images and video. It will be published on npm as `cloud-asset-s3`.
+Official Node.js SDK for cloud-asset-s3, the media asset management, optimization, and delivery platform for images and video. It is on npm as [`cloud-asset-s3`](https://www.npmjs.com/package/cloud-asset-s3).
 
-> Work in progress: there is no published version yet.
+> While the version is `0.x`, how it is used can change from one to the next. The [changelog](CHANGELOG.md) says what changed, and what to do about it.
 
 > This repository is public. It holds no keys, internal domains or client names, and that includes the tests and the examples.
 
@@ -10,6 +10,16 @@ Official Node.js SDK for cloud-asset-s3, the media asset management, optimizatio
 
 - To use the SDK: Node.js 24 or 26.
 - To work on it: pnpm, in the version set by `packageManager` in `package.json`. The scripts run on Node.js 26, in the exact version set by `devEngines`, and the tests on 24 too: pnpm downloads both if they are missing.
+
+## Install
+
+```bash
+npm install --save-exact cloud-asset-s3
+```
+
+It has no dependencies, and its types come with it. It only has ES modules, and in these versions of Node.js `require("cloud-asset-s3")` works too.
+
+It is made for the applications of whoever runs a cloud-asset-s3: without an API key of one, it does nothing. See [License](#license).
 
 ## Use
 
@@ -146,9 +156,10 @@ This is a library: it has no `staging` branch and no environments.
 - The pull request title starts with `feat`, `fix`, `refactor`, `test`, `docs` or `chore`. It becomes the commit message on `develop`.
 - A hotfix leaves from `master` and only carries the correction. It goes into `develop` first and, once it was tested there, into `master`: both times with a merge commit.
 - A version is a `vX.Y.Z` tag on `master`. Once published, it is never moved or deleted: a mistake is fixed in the next version.
+- A new version changes `version` in `package.json` and in `src/version.ts`, and has its part in `CHANGELOG.md`, which says from which contract it is made. A test looks at the three.
 
 The checks come from [platform-cicd](https://github.com/doctagrouparg/platform-cicd) and are required to merge.
 
 ## License
 
-`UNLICENSED`. The code can be read, but no permission is granted to use it.
+`UNLICENSED`. The code can be read, but no permission is granted to use it: see [LICENSE](LICENSE).

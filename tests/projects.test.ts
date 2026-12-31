@@ -24,7 +24,9 @@ test("a script opens an application, and with its key another client can already
     {
       route: "POST /api-keys",
       headers: { "x-project-id": id },
-      body: { scopes: ["uploads:write", "assets:read", "assets:write", "assets:publish"] },
+      body: {
+        scopes: ["uploads:write", "folders:write", "assets:read", "assets:write", "assets:publish"],
+      },
     },
     { route: "GET /api-keys", headers: { authorization: "Bearer cas3_nueva" } },
   ]);
