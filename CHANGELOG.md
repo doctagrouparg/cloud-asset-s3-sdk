@@ -2,6 +2,10 @@
 
 What changes in each version for whoever uses it. While it is `0.x`, the second number goes up when something that worked has to be changed, and the last one when nothing has.
 
+## 0.1.1
+
+Nothing changes in how it is used. It is the first version that GitHub Actions publishes, so its page on npm shows from which commit it came. It is made from [this contract](https://github.com/doctagrouparg/cloud-asset-s3-backend/blob/2c9bec39bb83c6d3e46e7230308896477f809860/openapi.json), the same one as 0.1.0.
+
 ## 0.1.0
 
 The first version. It covers the whole API, except signing in, as it is in [this contract](https://github.com/doctagrouparg/cloud-asset-s3-backend/blob/2c9bec39bb83c6d3e46e7230308896477f809860/openapi.json).

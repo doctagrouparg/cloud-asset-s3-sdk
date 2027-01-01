@@ -9,7 +9,7 @@ Official Node.js SDK for cloud-asset-s3, the media asset management, optimizatio
 ## Requirements
 
 - To use the SDK: Node.js 24 or 26.
-- To work on it: pnpm, in the version set by `packageManager` in `package.json`. The scripts run on Node.js 26, in the exact version set by `devEngines`, and the tests on 24 too: pnpm downloads both if they are missing.
+- To work on it: pnpm, in the version set by `packageManager` in `package.json`. The scripts run on Node.js 26, in the exact version set by `devEngines`: pnpm downloads it if it is missing.
 
 ## Install
 
@@ -130,10 +130,11 @@ pnpm install
 | `pnpm run lint`         | Checks format and code, and that `src/api.ts` is what the contract says |
 | `pnpm run lint:fix`     | Fixes what can be fixed automatically                                   |
 | `pnpm run typecheck`    | Checks types                                                            |
-| `pnpm test`             | Runs the tests, on Node.js 26 and 24                                    |
-| `pnpm run test:24`      | Runs them only on Node.js 24                                            |
+| `pnpm test`             | Runs the tests, on Node.js 26                                           |
 | `pnpm run build`        | Compiles to `dist/`                                                     |
 | `pnpm run api:generate` | Writes `src/api.ts` from the contract of the API                        |
+
+**On Node.js 24**, each pull request runs them too. To do it here: `pnpm dlx node@runtime:24.24.0 node_modules/vitest/vitest.mjs run`.
 
 **The types come from the contract of the API**, the `openapi.json` of cloud-asset-s3-backend. `contract.json` says which commit of it. To use a newer one, change it there and run `pnpm run api:generate`; to try one that is not on GitHub yet, `pnpm run api:generate ../cloud-asset-s3-backend/openapi.json`. If a type of the code does not match, `pnpm run typecheck` says where.
 
@@ -158,7 +159,18 @@ This is a library: it has no `staging` branch and no environments.
 - A version is a `vX.Y.Z` tag on `master`. Once published, it is never moved or deleted: a mistake is fixed in the next version.
 - A new version changes `version` in `package.json` and in `src/version.ts`, and has its part in `CHANGELOG.md`, which says from which contract it is made. A test looks at the three.
 
-The checks come from [platform-cicd](https://github.com/doctagrouparg/platform-cicd) and are required to merge.
+The checks come from [platform-cicd](https://github.com/doctagrouparg/platform-cicd) and are required to merge. They also look at the package: which files it has, and that it loads in an empty project on Node.js 24 and 26. A new kind of file goes in `package-files`, in `ci.yml` and in `publish.yml`.
+
+## Publish a version
+
+There is no token of npm, anywhere: npm trusts [`publish.yml`](.github/workflows/publish.yml), and a person approves each version.
+
+1. In a branch, change `version` in `package.json` and in `src/version.ts`, and write its part of the changelog. Take it to `develop`.
+2. Rehearse it there: **Actions → Publish → Run workflow**. It does everything but upload the package, and the page of the run lists its files.
+3. Take `develop` to `master`, and put the tag `vX.Y.Z` on that merge commit. The version stays on npm, waiting: nobody can install it yet.
+4. Approve it on npm, in **Staged Packages**, with the second factor. Or reject it: then that number is not used again, and the next version has the correction.
+
+It takes npm some minutes to show a version after it is approved.
 
 ## License
 
