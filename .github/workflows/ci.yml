@@ -13,6 +13,11 @@ concurrency:
 
 jobs:
   ci:
-    uses: doctagrouparg/platform-cicd/.github/workflows/ci.yml@v2.0.0
+    uses: doctagrouparg/platform-cicd/.github/workflows/ci.yml@v4.2.0
     with:
       repo-type: library
+      node-versions: '["24", "26"]'
+      package-files: |
+        CHANGELOG.md
+        dist/**/*.js
+        dist/**/*.d.ts
