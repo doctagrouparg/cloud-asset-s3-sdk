@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Subir una foto</title>
+  </head>
+  <body>
+    <label>Tu foto <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" /></label>
+    <output></output>
+
+    <script type="module">
+      // Any client of tus works. This package does not: in a page, anybody could read the API key.
+      import { Upload } from "https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/+esm";
+
+      const output = document.querySelector("output");
+
+      const askPermission = async ({ name, type, size }) => {
+        const response = await fetch("/fotos", {
+          method: "POST",
+          body: JSON.stringify({ name, type, size }),
+        });
+        const answer = await response.json();
+        if (!response.ok) throw new Error(answer.message);
+        return answer;
+      };
+
+      // The message of tus has the address, which is a permission. The one of the API is for a person.
+      const explain = ({ originalResponse }) => {
+        try {
+          return JSON.parse(originalResponse.getBody()).error.message;
+        } catch {
+          return "se cortó la conexión";
+        }
+      };
+
+      const send = (file, uploadUrl) =>
+        new Promise((resolve, reject) => {
+          new Upload(file, {
+            uploadUrl,
+            chunkSize: 8 * 1024 * 1024,
+            retryDelays: [0, 1000, 3000, 5000],
+            // The address is a permission: it does not stay in the browser.
+            storeFingerprintForResuming: false,
+            onProgress: (sent, total) => {
+              output.value = `${Math.floor((100 * sent) / total)} %`;
+            },
+            onSuccess: resolve,
+            onError: (error) => reject(new Error(explain(error))),
+          }).start();
+        });
+
+      document.querySelector("input").addEventListener("change", async ({ target }) => {
+        const [file] = target.files;
+        if (!file) return;
+        try {
+          const { url, idempotencyKey } = await askPermission(file);
+          await send(file, url);
+          const response = await fetch(`${url}/complete`, {
+            method: "POST",
+            headers: { "Idempotency-Key": idempotencyKey },
+          });
+          const { data, error } = await response.json();
+          if (error ?? data.error) throw new Error((error ?? data.error).message);
+          output.value = "Listo: ya tenemos tu foto";
+        } catch (error) {
+          output.value = `No se pudo subir: ${error.message}`;
+        }
+      });
+    </script>
+  </body>
+</html>
