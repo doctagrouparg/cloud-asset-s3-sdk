@@ -1,0 +1,25 @@
+# Leaves a version waiting on npm, from its tag. A person approves it there, with their second factor.
+name: Publish
+
+on:
+  push:
+    tags: ["v*"]
+  # By hand, it does everything but upload it.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # So that npm knows which workflow this is. It replaces the token.
+  id-token: write
+
+jobs:
+  publish:
+    uses: doctagrouparg/platform-cicd/.github/workflows/publish.yml@v4.2.0
+    with:
+      # The same two as in ci.yml.
+      node-versions: '["24", "26"]'
+      package-files: |
+        CHANGELOG.md
+        dist/**/*.js
+        dist/**/*.d.ts
+      dry-run: ${{ github.event_name != 'push' }}

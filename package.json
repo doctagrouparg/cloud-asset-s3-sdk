@@ -1,6 +1,6 @@
 {
   "name": "cloud-asset-s3",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Official Node.js SDK for cloud-asset-s3, the media asset management, optimization, and delivery platform for images and video.",
   "license": "UNLICENSED",
   "repository": {
@@ -35,8 +35,7 @@
     "lint:fix": "biome check --write .",
     "api:generate": "node scripts/generate-api.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run && pnpm run test:24",
-    "test:24": "pnpm dlx node@runtime:24.24.0 node_modules/vitest/vitest.mjs run",
+    "test": "vitest run",
     "build": "tsc -p tsconfig.build.json",
     "prepublishOnly": "node scripts/check-release.ts"
   },
