@@ -1,7 +1,6 @@
 {
   "name": "cloud-asset-s3",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "Official Node.js SDK for cloud-asset-s3, the media asset management, optimization, and delivery platform for images and video.",
   "license": "UNLICENSED",
   "repository": {
@@ -17,7 +16,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "packageManager": "pnpm@12.30.1",
   "engines": {
