@@ -35,13 +35,15 @@
     "lint:fix": "biome check --write .",
     "api:generate": "node scripts/generate-api.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --project package",
+    "test:api": "vitest run --project api",
     "build": "tsc -p tsconfig.build.json",
     "prepublishOnly": "node scripts/check-release.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@types/node": "24.19.5",
+    "ajv": "8.21.0",
     "standardwebhooks": "1.4.2",
     "typescript": "7.1.2",
     "vitest": "5.1.2"

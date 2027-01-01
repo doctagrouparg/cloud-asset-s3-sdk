@@ -49,7 +49,7 @@ Create one and use it everywhere. If something is missing or makes no sense, it 
 
 ### What it has
 
-Each module has an example that works in [`examples`](examples): the tests run all of them.
+Each module has an example that works in [`examples`](examples): the tests run all of them, also against [the real API](#against-the-real-api).
 
 | Module     | What it does                                                                                                                                                       | Example                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
@@ -131,6 +131,7 @@ pnpm install
 | `pnpm run lint:fix`     | Fixes what can be fixed automatically                                   |
 | `pnpm run typecheck`    | Checks types                                                            |
 | `pnpm test`             | Runs the tests, on Node.js 26                                           |
+| `pnpm run test:api`     | Runs every example against the real API. It needs Docker                |
 | `pnpm run build`        | Compiles to `dist/`                                                     |
 | `pnpm run api:generate` | Writes `src/api.ts` from the contract of the API                        |
 
@@ -139,6 +140,18 @@ pnpm install
 **The types come from the contract of the API**, the `openapi.json` of cloud-asset-s3-backend. `contract.json` says which commit of it. To use a newer one, change it there and run `pnpm run api:generate`; to try one that is not on GitHub yet, `pnpm run api:generate ../cloud-asset-s3-backend/openapi.json`. If a type of the code does not match, `pnpm run typecheck` says where.
 
 **It covers the whole API**, except signing in: a test compares each operation of the contract with the methods. If the API has something new, add its method or, if it has to wait, its ticket to `pending`, in `contract.json`. While there is something there, no version can be published.
+
+### Against the real API
+
+`pnpm test` uses an API that answers what each test says, so it cannot tell if the real one answers something else. `pnpm run test:api` starts the real one with Docker, on free ports, and deletes everything at the end:
+
+- It is made from the public code of the backend, in the commit of `contract.json`. So it is always the one that this version says that it works with, and it needs no server, no published image and no secret.
+- It has its database, its workers, its storage and its delivery gate: a photo is uploaded, processed, published and opened. No key is kept anywhere: they are created when it starts.
+- It runs every file of `examples`, and a test fails if one is missing. Each answer of the API is also compared with the contract: if a field changed its name, it says in which operation.
+- If the API does not start, it says so and shows its logs, because that is not a failure of the SDK.
+- Webhooks are not delivered there: the API never sends anything to an internal network, and this machine is one.
+
+Each pull request runs it on Node.js 24 and 26. The first time takes some minutes, until Docker has what it downloads. To try a change of the API that is not on GitHub yet: `API_SOURCE=../cloud-asset-s3-backend pnpm run test:api`.
 
 It has no dependencies, and that is on purpose: whoever installs it only trusts this code.
 

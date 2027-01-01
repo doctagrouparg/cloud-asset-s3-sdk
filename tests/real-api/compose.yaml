@@ -1,0 +1,48 @@
+# What changes in the compose.yaml of the backend, which is the one to develop: here its programs run from the
+# image of the servers, without the code of this machine.
+x-program: &program
+  image: ${API_IMAGE}
+  pull_policy: never
+  env_file: !override
+    - .env.example
+  volumes: !override
+    - temp:/var/tmp
+
+services:
+  api:
+    <<: *program
+    command: !override [api]
+    environment:
+      NODE_ENV: production
+
+  image-worker:
+    <<: *program
+    command: !override [image-worker]
+    healthcheck:
+      test: node dist/healthcheck.js image-worker
+
+  video-worker:
+    <<: *program
+    command: !override [video-worker]
+    healthcheck:
+      test: node dist/healthcheck.js video-worker
+
+  scheduler:
+    <<: *program
+    command: !override [scheduler]
+    healthcheck:
+      test: node dist/healthcheck.js scheduler
+
+  migrate:
+    <<: *program
+    command: !override [migrate]
+    build: !override
+      context: .
+
+  # The storage, and who delivers the files. It only gets what it needs to start, so it leaves nothing in the
+  # folder of its code.
+  gate:
+    image: ${GATE_IMAGE}
+    volumes: !override
+      - ./gate/src:/app/src:ro
+      - ./gate/wrangler.jsonc:/app/wrangler.jsonc:ro
