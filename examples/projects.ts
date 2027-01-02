@@ -25,3 +25,16 @@ export async function findOrOpen(platform: CloudAssetS3, name: string, slug: str
     throw error;
   }
 }
+
+// How people tell it from the others in the dashboard. White letters go over the color, so a light one is a
+// ValidationError. With "to" it would be a gradient.
+export async function giveItsLooks(
+  platform: CloudAssetS3,
+  projectId: string,
+  color: string,
+  logo: string,
+) {
+  const project = await platform.projects.get(projectId);
+  await platform.projects.update(project, { color: { from: color } });
+  return platform.projects.setImage(projectId, logo);
+}

@@ -160,6 +160,18 @@ const openFile = async ({ file, bytes }: FileOptions<ContentType>) => {
   return openStream(file, bytes);
 };
 
+// For a small one, which goes in only one request.
+export const readWhole = async (file: string | Uint8Array): Promise<Uint8Array> => {
+  if (file instanceof Uint8Array) return file;
+  if (typeof file !== "string") throw invalid("file", "file es una ruta o un Buffer");
+  const { bytes, read, close } = await openPath(file);
+  try {
+    return await read(0, bytes);
+  } finally {
+    await close();
+  }
+};
+
 // Fails before asking for anything if something is missing.
 export const openSource = async (options: FileOptions<ContentType>): Promise<Source> => {
   const { file } = options;

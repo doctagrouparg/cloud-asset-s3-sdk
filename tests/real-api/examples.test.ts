@@ -1,26 +1,33 @@
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { copyFile, readdir, readFile, writeFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { expect, onTestFinished, test } from "vitest";
 import { changeKey, findForgotten } from "../../examples/api-keys.js";
-import { listNames, tellFailures, weighImages } from "../../examples/assets.js";
-import { tellToday } from "../../examples/audit.js";
+import { listNames, tellFailures, tellWhoUploaded, weighImages } from "../../examples/assets.js";
+import { openGroup, tellInShort, tellToday } from "../../examples/audit.js";
 import { createPhotoServer } from "../../examples/browser-upload/server.js";
 import { stopUsingDomain, useDomain } from "../../examples/domains.js";
-import { archive, putAway } from "../../examples/folders.js";
+import { archive, moveAll, putAway } from "../../examples/folders.js";
 import { uploadOrExplain, uploadPhoto } from "../../examples/images.js";
 import { retryFailed } from "../../examples/jobs.js";
 import { hide, isHidden, publish, showForAWhile, showList } from "../../examples/media.js";
-import { useMyProfile } from "../../examples/profiles.js";
-import { findOrOpen, openApplication } from "../../examples/projects.js";
+import { changeForEverybody, useMyProfile } from "../../examples/profiles.js";
+import { findOrOpen, giveItsLooks, openApplication } from "../../examples/projects.js";
 import { allowLongerVideos } from "../../examples/settings.js";
-import { makeRoom, takeBack, throwAway } from "../../examples/trash.js";
+import {
+  makeRoom,
+  takeBack,
+  tellLastChance,
+  throwAway,
+  throwAwayAll,
+} from "../../examples/trash.js";
 import { uploadAll, uploadWithCancel } from "../../examples/uploads.js";
-import { addUp, giveMoreRoom, tellQuotas } from "../../examples/usage.js";
+import { addUp, giveMoreRoom, tellProblems, tellQuotas } from "../../examples/usage.js";
 import { join, leave, lockOut } from "../../examples/users.js";
 import { chooseProfile, publishVideo } from "../../examples/videos.js";
 import { askAgain, subscribe } from "../../examples/webhooks.js";
-import type { UploadGrant } from "../../src/index.js";
+import type { ImageRules, UploadGrant } from "../../src/index.js";
 import { fileOf, open, openShop, platform, see, slugOf } from "./shop.js";
 
 const photo = fileOf("foto.jpg");
@@ -84,6 +91,35 @@ test("uploads photos, puts them in order, and deletes them", async () => {
   await cloud.assets.remove(one);
   await cloud.assets.purge(one);
   expect(await errorOf(cloud.assets.get(one))).toBe("NotFoundError");
+});
+
+test("moves many files, sends them to the trash, and tells it in short", async () => {
+  const { cloud } = await openShop();
+  const start = new Date().toISOString();
+  const files = ["a", "b", "c"].map((id) => ({ id, path: photo }));
+  const ids = (await uploadAll(cloud, files, () => {})) as string[];
+  const lost = randomUUID();
+  const { id: folderId } = await cloud.folders.create({ name: "productos" });
+  await Promise.all(ids.map((id) => cloud.assets.waitUntilReady(id)));
+
+  expect(await moveAll(cloud, [...ids, lost], folderId)).toEqual([lost]);
+  expect(await listNames(cloud, folderId)).toHaveLength(3);
+  expect(await errorOf(cloud.assets.moveMany(ids, lost))).toBe("NotFoundError");
+  expect(await tellWhoUploaded(cloud, `${ids[0]}`)).toBe("Backend de Tienda Norte");
+
+  expect(await throwAwayAll(cloud, [...ids, lost])).toBe(3);
+  expect(await tellLastChance(cloud, 7)).toEqual([]);
+  expect(await tellLastChance(cloud, 31)).toHaveLength(3);
+
+  const lines = await tellInShort(cloud, start);
+  expect(lines.filter((line) => line.includes("foto.jpg, foto.jpg, foto.jpg"))).toHaveLength(2);
+  const groups: string[] = [];
+  for await (const group of cloud.audit.listGroups({ from: start, limit: 2 })) {
+    groups.push(group.id);
+    expect(await openGroup(cloud, group)).toHaveLength(group.count);
+  }
+  expect(new Set(groups).size).toBe(groups.length);
+  expect(groups).toHaveLength(lines.length);
 });
 
 test("cancels an upload", async () => {
@@ -190,6 +226,48 @@ test("asks to be told, and adds a domain", async () => {
   expect((await cloud.domains.list().page()).items).toEqual([]);
 });
 
+test("gives a project its color and its image", async () => {
+  const { project, cloud } = await openShop();
+  const { projects } = platform;
+  expect(await errorOf(projects.getImage(project.id))).toBe("NotFoundError");
+
+  const changed = await giveItsLooks(platform, project.id, "#1f7a5c", photo);
+  expect(changed).toMatchObject({ color: { from: "#1f7a5c" }, imageUrl: expect.any(String) });
+  // The start of a WebP.
+  const image = Buffer.from(await projects.getImage(project.id));
+  expect(`${image.subarray(0, 4)}${image.subarray(8, 12)}`).toBe("RIFFWEBP");
+
+  const big = await projects
+    .setImage(project.id, Buffer.alloc(3 * 1024 ** 2))
+    .catch((error) => error);
+  expect(big).toMatchObject({ name: "ValidationError", code: "VALIDATION_ERROR", status: 400 });
+  expect(big.details).toEqual([{ field: "body", message: "La imagen puede pesar hasta 2 MB" }]);
+  expect(await errorOf(projects.setImage(project.id, fileOf("animado.gif")))).toBe(
+    "ValidationError",
+  );
+  expect(await errorOf(cloud.projects.setImage(project.id, photo))).toBe("AuthorizationError");
+
+  expect(await projects.removeImage(project.id)).toMatchObject({ imageUrl: null });
+});
+
+test("looks at all the projects, and the key of one cannot", async () => {
+  const { project, cloud } = await openShop();
+  const { id } = await uploadPhoto(cloud, photo, "1");
+  await cloud.assets.waitUntilReady(id);
+  await platform.projects.setQuotas(project, { storageBytes: 1, assets: 9, videoMinutes: 1 });
+  expect(await tellProblems(platform)).toContainEqual(
+    expect.stringMatching(`^${project.slug}: usa \\d+ de 1 \\(storageBytes\\)$`),
+  );
+
+  const { projects } = await platform.forProject(project.id).usage.getOverview();
+  expect(projects.map(({ id }) => id)).toEqual([project.id]);
+  expect(projects[0]?.days).toHaveLength(30);
+
+  expect(await errorOf(cloud.usage.getOverview())).toBe("AuthorizationError");
+  expect(await errorOf(cloud.profiles.images.platform.list().page())).toBe("AuthorizationError");
+  expect(await errorOf(cloud.profiles.videos.platform.get("general"))).toBe("AuthorizationError");
+});
+
 test("looks at what the project uses, and gives it more room", async () => {
   const { project, cloud } = await openShop();
   expect(await tellQuotas(cloud)).toEqual([]);
@@ -226,4 +304,20 @@ test("with the key of a shop, what is of another one does not exist", async () =
   expect(await errorOf(north.cloud.folders.get(folder.id))).toBe("NotFoundError");
   expect((await north.cloud.assets.list().page()).items).toEqual([]);
   expect(await south.cloud.assets.get(id)).toMatchObject({ id });
+});
+
+// The last one: it is the profile that the images of the other tests use.
+test("changes what comes out of each image for every project", async () => {
+  const { images } = platform.profiles;
+  const { variants, version } = await images.platform.get("general");
+  const rules = variants as ImageRules["variants"];
+  const [first, ...rest] = rules;
+  const next = { variants: [{ ...first, quality: 70 }, ...rest] } as ImageRules;
+
+  const { total } = await platform.projects.list({ pageSize: 1 }).page();
+  const changed = await changeForEverybody(platform, "general", next);
+  expect(changed?.version).toBe(version + 1);
+  expect(changed?.projects).toBeLessThanOrEqual(total);
+  expect((await images.platform.listVersions("general").page()).total).toBe(version + 1);
+  expect(await changeForEverybody(platform, "no-existe", next)).toBeNull();
 });

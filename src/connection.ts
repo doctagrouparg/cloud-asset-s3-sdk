@@ -37,6 +37,8 @@ type Given<Key extends string, Value> = [Value] extends [undefined]
 type Question<Operation extends Name> = Given<"path", Operations[Operation]["path"]> &
   Given<"body", Operations[Operation]["body"]> & {
     query?: Operations[Operation]["query"] | undefined;
+    /** What goes instead of a JSON: the bytes of a file. */
+    file?: Uint8Array;
     /** With it the API knows that it is the same request, so it can be repeated. */
     idempotencyKey?: string;
   } & Pick<Attempts, "longestWaitMs" | "signal">;
@@ -146,16 +148,34 @@ export class Connection {
 
   async send<Operation extends Name>(
     name: Operation,
-    { path, query, body, idempotencyKey, longestWaitMs, signal }: Question<Operation>,
+    question: Question<Operation>,
   ): Promise<Answer<Operation>> {
+    return this.read(await this.#ask(name, question));
+  }
+
+  // For the ones that answer with an image, and not with a JSON.
+  async getImage<Operation extends Name>(
+    name: Operation,
+    question: Question<Operation>,
+  ): Promise<Uint8Array> {
+    const reply = await this.#ask(name, question);
+    if (!reply.headers.get("content-type")?.startsWith("image/")) throw notUnderstood(reply);
+    return reply.bytes;
+  }
+
+  #ask<Operation extends Name>(
+    name: Operation,
+    { path, query, body, file, idempotencyKey, longestWaitMs, signal }: Question<Operation>,
+  ): Promise<Reply> {
     const { apiKey, projectId } = this.#options;
     const parts: Record<string, string> = path ?? {};
     const route = name
       .slice(name.indexOf(" ") + 1)
       .replace(/\{(\w+)\}/g, (_, part: string) => toPart(part, parts[part]));
     const method = methodOf(name);
+    const content = file ?? (body && JSON.stringify(body));
 
-    const response = await this.fetch(
+    return this.fetch(
       `${this.#apiUrl}${route}${toQuery(query)}`,
       {
         method,
@@ -163,9 +183,12 @@ export class Connection {
           Authorization: `Bearer ${apiKey}`,
           ...(projectId && { "X-Project-Id": projectId }),
           ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }),
-          ...(body && { "Content-Type": "application/json" }),
+          // What a file is, the API sees it in the file itself.
+          ...(content && {
+            "Content-Type": file ? "application/octet-stream" : "application/json",
+          }),
         },
-        ...(body && { body: JSON.stringify(body) }),
+        ...(content && { body: content as string | Uint8Array<ArrayBuffer> }),
       },
       {
         canRepeat: method === "GET" || idempotencyKey !== undefined,
@@ -173,7 +196,6 @@ export class Connection {
         signal,
       },
     );
-    return this.read(response);
   }
 
   // To the address of an upload. It is a permission by itself, so the key does not go.
@@ -191,19 +213,15 @@ export class Connection {
   }
 
   // What a good answer says.
-  read<Operation extends Name>({ status, headers, text }: Reply): Answer<Operation> {
+  read<Operation extends Name>(reply: Reply): Answer<Operation> {
     let answer: unknown;
     try {
-      answer = JSON.parse(text);
+      answer = JSON.parse(toText(reply.bytes));
     } catch {}
     if (typeof answer === "object" && answer !== null && "data" in answer) {
       return answer as Answer<Operation>;
     }
-    throw new CloudAssetS3Error("La API respondió algo que no se entiende", {
-      code: "UNEXPECTED_ANSWER",
-      status,
-      requestId: headers.get("x-request-id") ?? undefined,
-    });
+    throw notUnderstood(reply);
   }
 
   // It only returns a good answer. Any other thing is an error, after trying again what can be.
@@ -234,8 +252,17 @@ export class Connection {
 export interface Reply {
   status: number;
   headers: Headers;
-  text: string;
+  bytes: Uint8Array;
 }
+
+const toText = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+
+const notUnderstood = ({ status, headers }: Reply) =>
+  new CloudAssetS3Error("La API respondió algo que no se entiende", {
+    code: "UNEXPECTED_ANSWER",
+    status,
+    requestId: headers.get("x-request-id") ?? undefined,
+  });
 
 const attempt = async (
   url: string,
@@ -253,10 +280,10 @@ const attempt = async (
       signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
     });
     // Also under the time limit: it can stop in the middle.
-    const text = await response.text();
+    const bytes = new Uint8Array(await response.arrayBuffer());
     const { status, headers } = response;
-    if (response.ok) return { reply: { status, headers, text } };
-    return { error: toApiError({ status, headers, text }) };
+    if (response.ok) return { reply: { status, headers, bytes } };
+    return { error: toApiError({ status, headers, text: toText(bytes) }) };
   } catch (error) {
     signal?.throwIfAborted();
     // Without the address: the one of an upload is a permission by itself.

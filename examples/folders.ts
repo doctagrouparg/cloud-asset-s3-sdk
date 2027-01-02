@@ -36,3 +36,15 @@ export async function archive(cloud: CloudAssetS3, product: string) {
   // There is none with that name.
   return null;
 }
+
+// Puts many files in a folder, 100 in each request. It returns the ones that are not there any more.
+export async function moveAll(cloud: CloudAssetS3, assetIds: string[], folderId: string) {
+  const missing: string[] = [];
+  for (let start = 0; start < assetIds.length; start += 100) {
+    const some = assetIds.slice(start, start + 100);
+    for (const { id, result } of await cloud.assets.moveMany(some, folderId)) {
+      if (result === "NOT_FOUND") missing.push(id);
+    }
+  }
+  return missing;
+}

@@ -37,6 +37,10 @@ const check = async (method: string, { pathname }: URL, response: Response) => {
   const expected = responses[status];
   if (!expected) return problems.push(`${name}: its contract does not have a ${status}`);
   if (!expected.content || method === "HEAD") return;
+  const type = response.headers.get("content-type")?.split(";")[0] ?? "nothing";
+  if (!(type in expected.content)) return problems.push(`${name}: its ${status} is ${type}`);
+  // An image has nothing else to look at.
+  if (type !== "application/json") return;
 
   const validate = ajv.getSchema(`${pointer}/${status}/content/application~1json/schema`);
   if (!validate) return problems.push(`${name}: its ${status} is not JSON`);

@@ -50,6 +50,7 @@ export type Permission =
   | "api-keys:read"
   | "api-keys:write"
   | "platform-keys:write"
+  | "platform-profiles:write"
   | "projects:read"
   | "projects:write"
   | "users:read"
@@ -70,6 +71,8 @@ export type User = {
   email: string;
   name: string;
   role: Open<"SUPER_ADMIN" | "ADMIN" | "VIEWER">;
+  /** Where their photo is, in this same server, for whoever signed in. Another photo has another address. Null if they have none */
+  photoUrl: string | null;
 };
 
 export type OpenSession = {
@@ -83,22 +86,6 @@ export type OpenSession = {
   lastUsedAt: string;
   /** If it is the one that asks for the list */
   current: boolean;
-};
-
-export type ManagedUser = {
-  id: string;
-  email: string;
-  name: string;
-  role: Open<"SUPER_ADMIN" | "ADMIN" | "VIEWER">;
-  enabled: boolean;
-  /** If not, they did not define it yet, and they cannot sign in */
-  hasPassword: boolean;
-  /** If they sign in with a second factor */
-  mfaEnabled: boolean;
-  lastLoginAt: string | null;
-  createdAt: string;
-  /** It goes in the next change */
-  updatedAt: string;
 };
 
 export type Project = {
@@ -136,6 +123,32 @@ export type Project = {
   browserUploadEnabled: boolean;
   /** From which pages */
   browserUploadOrigins: string[];
+  /** What tells it from the others, like #1f7a5c. With `to` it is a gradient, and `angle` is the one of CSS */
+  color: {
+    from: string;
+    to: string | null;
+    angle: number | null;
+  };
+  /** Where its image is, in this same server, for whoever can see the project. Another image has another address. Null if it has none */
+  imageUrl: string | null;
+  createdAt: string;
+  /** It goes in the next change */
+  updatedAt: string;
+};
+
+export type ManagedUser = {
+  id: string;
+  email: string;
+  name: string;
+  role: Open<"SUPER_ADMIN" | "ADMIN" | "VIEWER">;
+  /** Where their photo is, in this same server, for whoever signed in. Another photo has another address. Null if they have none */
+  photoUrl: string | null;
+  enabled: boolean;
+  /** If not, they did not define it yet, and they cannot sign in */
+  hasPassword: boolean;
+  /** If they sign in with a second factor */
+  mfaEnabled: boolean;
+  lastLoginAt: string | null;
   createdAt: string;
   /** It goes in the next change */
   updatedAt: string;
@@ -338,6 +351,16 @@ export type AssetDetail = {
   }[];
   /** If it is FAILED and it could end well with another try: that is done with its job. It stops being true a day later, when its original is not kept any more */
   canRetry: boolean;
+  /** Null if nobody knows it, because it is from before it was saved */
+  uploadedBy: {
+    type: Open<"USER" | "API_KEY" | "SYSTEM">;
+    id: string;
+    /** Of the person or of the API key, now. Null if it is not there any more */
+    name: string | null;
+    photoUrl: string | null;
+  } | null;
+  /** Since when it is READY. Null if it is not, or if it is from before it was saved */
+  readyAt: string | null;
   /** Its last 20 changes, from the newest to the oldest. The rest are in the audit log. Null for whoever does not have audit:read */
   history: AuditRecord[] | null;
 };
@@ -352,6 +375,11 @@ export type AuditRecord = {
     /** As it was then: the email of the user, or the name of the key */
     name: string | null;
     ip: string | null;
+    /** Who that user is now. Null if it is not a user, or if it was deleted */
+    person: {
+      name: string;
+      photoUrl: string | null;
+    } | null;
   };
   /** Its first part says what resourceId is */
   action: string;
@@ -367,6 +395,15 @@ export type AuditRecord = {
     }
   > | null;
   requestId: string;
+  /** What it is about. In a group, the first 3. Empty if it is about nothing in particular */
+  resources: {
+    id: string;
+    /** How it is called now. If it is not there any more, as it was called: the one of an asset stays for 90 days. Null if nobody knows it */
+    name: string | null;
+    exists: boolean;
+  }[];
+  /** How many records are in this one. It is 1 without group. With more, the id, the resourceId and the changes are the ones of the newest */
+  count: number;
 };
 
 export type MediaToken = {
@@ -386,6 +423,11 @@ export type ImageProfile = {
   /** If it is the version that the next images use */
   active: boolean;
   createdAt: string;
+  /** How many projects use it now, and how many there are. It is only in the list with platform=true */
+  usedBy?: {
+    projects: number;
+    total: number;
+  };
   /** What comes out of each image. None is bigger than the image itself */
   variants: {
     name: string;
@@ -411,6 +453,11 @@ export type VideoProfile = {
   /** If it is the version that the next videos use */
   active: boolean;
   createdAt: string;
+  /** How many projects use it now, and how many there are. It is only in the list with platform=true */
+  usedBy?: {
+    projects: number;
+    total: number;
+  };
   /** The qualities of its HLS list, by the shortest side. A video only has the ones that it is big enough for. Empty if there is no HLS */
   hls: number[];
   /** The ones that have their own MP4. The lowest is always there. If the video is smaller, it keeps its size */
@@ -500,6 +547,122 @@ export type WebhookDelivery = {
   }[];
 };
 
+export type Overview = {
+  from: string;
+  to: string;
+  /** What all the projects add up to, also the ones that are disabled */
+  totals: {
+    quotas: {
+      storageBytes: {
+        used: number;
+        limit: number;
+      };
+      assets: {
+        used: number;
+        limit: number;
+      };
+      /** Of this month */
+      videoMinutes: {
+        used: number;
+        limit: number;
+      };
+    };
+    jobs: {
+      /** How many wait now */
+      queued: number;
+      running: number;
+    };
+    /** In all those days */
+    period: UsagePeriod;
+    /** In as many days, right before them */
+    previousPeriod: UsagePeriod;
+    /** From the first one to the last one, also the ones without any use */
+    days: OverviewDay[];
+  };
+  /** Sorted by slug */
+  projects: OverviewProject[];
+};
+
+export type UsagePeriod = {
+  uploads: number;
+  failedJobs: number;
+  deliveries: number;
+  deliveredBytes: number;
+};
+
+export type OverviewDay = {
+  /** The one of Argentina */
+  day: string;
+  /** Zero until the day is added up, at 0:30 of the next */
+  uploads: number;
+  deliveries: number;
+  deliveredBytes: number;
+};
+
+export type OverviewProject = {
+  id: string;
+  name: string;
+  slug: string;
+  enabled: boolean;
+  /** What tells it from the others, like #1f7a5c. With `to` it is a gradient, and `angle` is the one of CSS */
+  color: {
+    from: string;
+    to: string | null;
+    angle: number | null;
+  };
+  imageUrl: string | null;
+  quotas: Quotas;
+  jobs: {
+    /** How many wait now */
+    queued: number;
+    running: number;
+  };
+  /** In all those days */
+  period: UsagePeriod;
+  /** In as many days, right before them */
+  previousPeriod: UsagePeriod;
+  /** From the first one to the last one, also the ones without any use */
+  days: OverviewDay[];
+  /** What somebody has to look at. Empty if all is well */
+  attention: Attention[];
+};
+
+export type Attention =
+  | {
+      /** It is running out of something */
+      code: "QUOTA";
+      quota: Open<"storageBytes" | "assets" | "videoMinutes">;
+      state: Open<"WARNING" | "EXCEEDED">;
+      used: number;
+      limit: number;
+    }
+  | {
+      /** A job waits for more than an hour: nobody does them, or they are too many */
+      code: "QUEUE_LATE";
+      waiting: number;
+      since: string;
+    }
+  | {
+      /** In the last 24 hours */
+      code: "JOBS_FAILED";
+      count: number;
+    }
+  | {
+      /** Nothing gets there. Only for whoever can see the webhooks */
+      code: "WEBHOOK_FAILING";
+      webhookId: string;
+      url: string;
+      since: string;
+    }
+  | {
+      /** In the next 30 days. Only for whoever can see the API keys */
+      code: "API_KEYS_EXPIRING";
+      count: number;
+      /** The first one that ends */
+      name: string;
+      expiresAt: string;
+    };
+
 export type UsageDay = {
   /** The one of Argentina */
   day: string;
@@ -576,7 +739,7 @@ export interface Operations {
         }
       | {
           /** The code goes to /auth/mfa/verify */
-          mfaRequired: boolean;
+          mfaRequired: true;
         };
     meta: Record<string, never>;
   };
@@ -757,6 +920,57 @@ export interface Operations {
     data: null;
     meta: Record<string, never>;
   };
+  "GET /auth/favorites": {
+    path: undefined;
+    query: undefined;
+    body: undefined;
+    data: Project[];
+    meta: Record<string, never>;
+  };
+  "PUT /auth/favorites/{projectId}": {
+    path: {
+      projectId: string;
+    };
+    query: undefined;
+    body: undefined;
+    data: null;
+    meta: Record<string, never>;
+  };
+  "DELETE /auth/favorites/{projectId}": {
+    path: {
+      projectId: string;
+    };
+    query: undefined;
+    body: undefined;
+    data: null;
+    meta: Record<string, never>;
+  };
+  "PUT /auth/photo": {
+    path: undefined;
+    query: undefined;
+    body: undefined;
+    data: User;
+    meta: Record<string, never>;
+  };
+  "DELETE /auth/photo": {
+    path: undefined;
+    query: undefined;
+    body: undefined;
+    data: User;
+    meta: Record<string, never>;
+  };
+  "GET /auth/photos/{id}": {
+    path: {
+      id: string;
+    };
+    query: {
+      /** The version that its address says. With it, the browser can keep the image */
+      v?: string;
+    };
+    body: undefined;
+    data: undefined;
+    meta: undefined;
+  };
   "GET /users": {
     path: undefined;
     query: {
@@ -852,6 +1066,14 @@ export interface Operations {
         videoMaxBytes?: number | null;
         videoMaxSeconds?: number | null;
       };
+      /** White letters have to be readable on it, so it cannot be a light one */
+      color?: {
+        from: string;
+        /** Where the gradient ends. Without it, the project has only one color */
+        to?: string | null;
+        /** Where the gradient goes, as in CSS: 90 is to the right. It is 135 if it is missing */
+        angle?: number | null;
+      };
     };
     data: Project;
     meta: Record<string, never>;
@@ -890,7 +1112,45 @@ export interface Operations {
       browserUploadEnabled?: boolean;
       /** From which pages, like https://tienda.com. Each one goes whole, also the ones that start with www */
       browserUploadOrigins?: string[];
+      /** White letters have to be readable on it, so it cannot be a light one */
+      color?: {
+        from: string;
+        /** Where the gradient ends. Without it, the project has only one color */
+        to?: string | null;
+        /** Where the gradient goes, as in CSS: 90 is to the right. It is 135 if it is missing */
+        angle?: number | null;
+      };
     };
+    data: Project;
+    meta: Record<string, never>;
+  };
+  "GET /projects/{id}/image": {
+    path: {
+      id: string;
+    };
+    query: {
+      /** The version that its address says. With it, the browser can keep the image */
+      v?: string;
+    };
+    body: undefined;
+    data: undefined;
+    meta: undefined;
+  };
+  "PUT /projects/{id}/image": {
+    path: {
+      id: string;
+    };
+    query: undefined;
+    body: undefined;
+    data: Project;
+    meta: Record<string, never>;
+  };
+  "DELETE /projects/{id}/image": {
+    path: {
+      id: string;
+    };
+    query: undefined;
+    body: undefined;
     data: Project;
     meta: Record<string, never>;
   };
@@ -1138,8 +1398,8 @@ export interface Operations {
       search?: string;
       /** With true, the ones that are in the trash, and only those. The other filters work the same */
       trashed?: boolean;
-      /** With name, from A to Z by the original name, with photo-2 before photo-10. Without it, from the newest to the oldest */
-      sort?: "newest" | "name";
+      /** With name, from A to Z by the original name, with photo-2 before photo-10. With purgeAt, which is only for the ones in the trash, first the ones that are going to be deleted before. Without it, from the newest to the oldest */
+      sort?: "newest" | "name" | "purgeAt";
       /** From that moment on */
       from?: string;
       /** Before that moment */
@@ -1166,6 +1426,34 @@ export interface Operations {
     data: {
       id: string;
       /** APPLIED if from now on it is like that for everybody. PENDING if it is saved and the files do not know it yet: it is done by itself, and until then they are seen as before. NOT_FOUND if there is no such asset in the project, or if it is in the trash */
+      result: Open<"APPLIED" | "PENDING" | "NOT_FOUND">;
+    }[];
+    meta: Record<string, never>;
+  };
+  "POST /assets/move": {
+    path: undefined;
+    query: undefined;
+    body: {
+      /** Where it goes. With null, in none */
+      folderId: string | null;
+      assetIds: string[];
+    };
+    data: {
+      id: string;
+      /** APPLIED if it is there, also if it already was. NOT_FOUND if there is no such asset in the project, or if it is in the trash */
+      result: Open<"APPLIED" | "NOT_FOUND">;
+    }[];
+    meta: Record<string, never>;
+  };
+  "POST /assets/trash": {
+    path: undefined;
+    query: undefined;
+    body: {
+      assetIds: string[];
+    };
+    data: {
+      id: string;
+      /** APPLIED if nobody can see it from now on. PENDING if it is saved and the files do not know it yet: it is done by itself, and until then it is seen as before. NOT_FOUND if there is no such asset in the project */
       result: Open<"APPLIED" | "PENDING" | "NOT_FOUND">;
     }[];
     meta: Record<string, never>;
@@ -1263,6 +1551,8 @@ export interface Operations {
   "GET /image-profiles": {
     path: undefined;
     query: {
+      /** With true, only the general ones, which are of the whole platform, and no X-Project-Id */
+      platform?: boolean;
       page?: number;
       pageSize?: number;
     };
@@ -1298,7 +1588,10 @@ export interface Operations {
     path: {
       slug: string;
     };
-    query: undefined;
+    query: {
+      /** With true, only the general ones, which are of the whole platform, and no X-Project-Id */
+      platform?: boolean;
+    };
     body: undefined;
     data: ImageProfile;
     meta: Record<string, never>;
@@ -1308,6 +1601,8 @@ export interface Operations {
       slug: string;
     };
     query: {
+      /** With true, only the general ones, which are of the whole platform, and no X-Project-Id */
+      platform?: boolean;
       page?: number;
       pageSize?: number;
     };
@@ -1323,7 +1618,10 @@ export interface Operations {
     path: {
       slug: string;
     };
-    query: undefined;
+    query: {
+      /** With true, only the general ones, which are of the whole platform, and no X-Project-Id */
+      platform?: boolean;
+    };
     body: {
       variants: {
         /** Like small. It is in the address of the file */
@@ -1342,6 +1640,8 @@ export interface Operations {
   "GET /video-profiles": {
     path: undefined;
     query: {
+      /** With true, only the general ones, which are of the whole platform, and no X-Project-Id */
+      platform?: boolean;
       page?: number;
       pageSize?: number;
     };
@@ -1371,7 +1671,10 @@ export interface Operations {
     path: {
       slug: string;
     };
-    query: undefined;
+    query: {
+      /** With true, only the general ones, which are of the whole platform, and no X-Project-Id */
+      platform?: boolean;
+    };
     body: undefined;
     data: VideoProfile;
     meta: Record<string, never>;
@@ -1381,6 +1684,8 @@ export interface Operations {
       slug: string;
     };
     query: {
+      /** With true, only the general ones, which are of the whole platform, and no X-Project-Id */
+      platform?: boolean;
       page?: number;
       pageSize?: number;
     };
@@ -1396,7 +1701,10 @@ export interface Operations {
     path: {
       slug: string;
     };
-    query: undefined;
+    query: {
+      /** With true, only the general ones, which are of the whole platform, and no X-Project-Id */
+      platform?: boolean;
+    };
     body: {
       /** The qualities of the HLS list: 480, 720 and 1080. The player goes from one to another by itself. Without any, there is no HLS */
       hls?: number[];
@@ -1623,6 +1931,20 @@ export interface Operations {
     };
     meta: Record<string, never>;
   };
+  "GET /usage/overview": {
+    path: undefined;
+    query: {
+      /** The first day, like 2026-12-01. If it is missing, 29 days before the last one */
+      from?: string;
+      /** The last day, which is in the answer too. If it is missing, today */
+      to?: string;
+      /** Only that one, and the totals are its own */
+      projectId?: string;
+    };
+    body: undefined;
+    data: Overview;
+    meta: Record<string, never>;
+  };
   "GET /usage/quotas": {
     path: undefined;
     query: undefined;
@@ -1652,12 +1974,16 @@ export interface Operations {
       action?: string;
       /** The ID of what was created or changed, like the one of an asset */
       resourceId?: string;
+      /** What was done in that request. Together with its createdAt in from, and a millisecond later in to, it is the fastest way to see all of a group */
+      requestId?: string;
+      /** With request, what was done to many things at once is only one record, with the count and the names of 3 */
+      group?: "request";
       /** From that moment on */
       from?: string;
       /** Before that moment */
       to?: string;
       limit?: number;
-      /** The nextCursor of the previous page */
+      /** The nextCursor of the previous page. It only works with the same group */
       cursor?: string;
     };
     body: undefined;

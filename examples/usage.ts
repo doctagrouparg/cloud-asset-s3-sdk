@@ -1,4 +1,4 @@
-import type { CloudAssetS3 } from "cloud-asset-s3";
+import type { Attention, CloudAssetS3 } from "cloud-asset-s3";
 
 // How much of each thing is left, to tell whoever runs the application before it runs out.
 export async function tellQuotas(cloud: CloudAssetS3) {
@@ -36,5 +36,27 @@ export async function giveMoreRoom(platform: CloudAssetS3, projectId: string) {
       assets: quotas.assets.limit,
       videoMinutes: quotas.videoMinutes.limit,
     },
+  );
+}
+
+const explain = (what: Attention) => {
+  switch (what.code) {
+    case "QUOTA":
+      return `usa ${what.used} de ${what.limit} (${what.quota})`;
+    case "QUEUE_LATE":
+      return `hay ${what.waiting} archivos esperando`;
+    case "JOBS_FAILED":
+      return `fallaron ${what.count} archivos`;
+    // The others, and the ones that this version does not know.
+    default:
+      return what.code;
+  }
+};
+
+// What somebody has to look at in each project. It needs a key of the platform.
+export async function tellProblems(platform: CloudAssetS3) {
+  const { projects } = await platform.usage.getOverview();
+  return projects.flatMap(({ slug, attention }) =>
+    attention.map((what) => `${slug}: ${explain(what)}`),
   );
 }

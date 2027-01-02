@@ -10,7 +10,9 @@ interface Schema {
   type?: string | string[];
   description?: string;
   enum?: (string | number)[];
+  const?: string | number | boolean;
   anyOf?: Schema[];
+  oneOf?: Schema[];
   items?: Schema;
   properties?: Record<string, Schema>;
   required?: string[];
@@ -83,9 +85,12 @@ const toType = (schema: Schema, direction: Direction): string => {
     const values = schema.enum.map((value) => JSON.stringify(value));
     return toList(values, direction);
   }
-  if (schema.anyOf) {
-    return [...new Set(schema.anyOf.map((one) => toType(one, direction)))].join(" | ");
+  const options = schema.anyOf ?? schema.oneOf;
+  if (options) {
+    return [...new Set(options.map((one) => toType(one, direction)))].join(" | ");
   }
+  // What tells which one of several it is.
+  if (schema.const !== undefined && direction === "answer") return JSON.stringify(schema.const);
   if (Array.isArray(schema.type)) {
     return schema.type.map((type) => toType({ ...schema, type }, direction)).join(" | ");
   }

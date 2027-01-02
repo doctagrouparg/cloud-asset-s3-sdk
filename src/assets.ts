@@ -10,6 +10,8 @@ export type AssetsQuery = Query<"GET /assets">;
 
 export type Access = Body<"POST /assets/access">["access"];
 export type AccessResult = Data<"POST /assets/access">[number];
+export type MoveResult = Data<"POST /assets/move">[number];
+export type RemoveResult = Data<"POST /assets/trash">[number];
 
 export type TrashedAsset = Data<"DELETE /assets/{id}">;
 export type PurgedAsset = Data<"POST /assets/{id}/purge">;
@@ -38,13 +40,13 @@ export class Assets {
 
   /**
    * From the newest to the oldest or, with `sort: "name"`, by name. What is in the trash only comes with
-   * `trashed: true`.
+   * `trashed: true` and, if you add `sort: "purgeAt"`, first what is going to be deleted before.
    */
   list(query: AssetsQuery = {}) {
     return listAssets(this.#connection, query);
   }
 
-  /** With its files, its last changes and, if it is `FAILED`, why and if it can be tried again. */
+  /** With its files, who uploaded it, its last changes and, if it is `FAILED`, why and if it can be tried again. */
   get(id: string): Promise<AssetDetail> {
     return this.#connection.call("GET /assets/{id}", { path: { id } });
   }
@@ -58,6 +60,15 @@ export class Assets {
       path: { id },
       body: { folderId, updatedAt },
     });
+  }
+
+  /**
+   * Up to 100 at once, to a folder or, with `null`, to none. It says what happened with each one: one that does
+   * not exist, or is in the trash, is `NOT_FOUND`, and does not stop the others. If the folder does not exist,
+   * nothing moves, and it is a `NotFoundError`. It does not look at who changed them before.
+   */
+  moveMany(assetIds: string[], folderId: string | null): Promise<MoveResult[]> {
+    return this.#connection.call("POST /assets/move", { body: { assetIds, folderId } });
   }
 
   /**
@@ -75,6 +86,15 @@ export class Assets {
    */
   remove(id: string): Promise<TrashedAsset> {
     return this.#connection.call("DELETE /assets/{id}", { path: { id } });
+  }
+
+  /**
+   * Up to 100 at once, like `remove()`. It says what happened with each one: one that does not exist is
+   * `NOT_FOUND`, and does not stop the others. If it is `PENDING` it is saved, and it takes a moment more until
+   * nobody sees it.
+   */
+  removeMany(assetIds: string[]): Promise<RemoveResult[]> {
+    return this.#connection.call("POST /assets/trash", { body: { assetIds } });
   }
 
   /**
