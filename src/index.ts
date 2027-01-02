@@ -6,7 +6,9 @@ export type {
   Access,
   AccessResult,
   AssetsQuery,
+  MoveResult,
   PurgedAsset,
+  RemoveResult,
   TrashedAsset,
   WaitOptions,
 } from "./assets.js";

@@ -26,3 +26,9 @@ export async function tellFailures(cloud: CloudAssetS3) {
   }
   return lines;
 }
+
+// Who to ask about a file: a person, or the application that uploaded it.
+export async function tellWhoUploaded(cloud: CloudAssetS3, assetId: string) {
+  const { uploadedBy } = await cloud.assets.get(assetId);
+  return uploadedBy?.name ?? "No se sabe";
+}

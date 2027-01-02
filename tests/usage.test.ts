@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { allowLongerVideos } from "../examples/settings.js";
-import { addUp, giveMoreRoom, tellQuotas } from "../examples/usage.js";
+import { addUp, giveMoreRoom, tellProblems, tellQuotas } from "../examples/usage.js";
 import { error, errorOf, type Question, startApi } from "./api.js";
 
 const updatedAt = "2026-12-26T12:00:00.000Z";
@@ -33,6 +33,39 @@ test("a month has one total for each day", async () => {
     { from: "2026-12-01", to: "2026-12-31" },
     { from: "2028-02-01", to: "2028-02-29" },
     {},
+  ]);
+});
+
+test("what has to be looked at in each project is told, also what this version does not know", async () => {
+  const attention = [
+    { code: "QUOTA", quota: "storageBytes", state: "WARNING", used: 85, limit: 100 },
+    { code: "QUEUE_LATE", waiting: 4, since: updatedAt },
+    { code: "JOBS_FAILED", count: 2 },
+    { code: "MOON_LANDED" },
+  ];
+  const { cloud, questions } = await startApi({
+    "GET /usage/overview": {
+      data: {
+        projects: [
+          { slug: "tienda-norte", attention },
+          { slug: "tienda-sur", attention: [] },
+        ],
+      },
+    },
+  });
+
+  expect(await tellProblems(cloud)).toEqual([
+    "tienda-norte: usa 85 de 100 (storageBytes)",
+    "tienda-norte: hay 4 archivos esperando",
+    "tienda-norte: fallaron 2 archivos",
+    "tienda-norte: MOON_LANDED",
+  ]);
+  await cloud.usage.getOverview({ from: "2026-12-01", to: "2026-12-31" });
+  await cloud.forProject("p1").usage.getOverview();
+  expect(questions.map(({ query }) => query)).toEqual([
+    {},
+    { from: "2026-12-01", to: "2026-12-31" },
+    { projectId: "p1" },
   ]);
 });
 
@@ -87,4 +120,17 @@ test("the key of a project cannot change a limit", async () => {
   expect(await errorOf(cloud.settings.update({ imageConcurrency: 1 }))).toMatchObject({
     name: "AuthorizationError",
   });
+});
+
+test("the key of a project cannot see what all of them use, nor the general profiles", async () => {
+  const { cloud } = await startApi({
+    "GET /usage/overview": error(403, "FORBIDDEN"),
+    "GET /image-profiles": error(403, "FORBIDDEN"),
+  });
+  for (const ask of [
+    () => cloud.usage.getOverview(),
+    () => cloud.profiles.images.platform.list().page(),
+  ]) {
+    expect(await errorOf(ask())).toMatchObject({ name: "AuthorizationError" });
+  }
 });

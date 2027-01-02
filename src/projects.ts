@@ -1,6 +1,7 @@
 import type { Project, Quotas } from "./api.js";
 import type { Body, Connection, Query } from "./connection.js";
 import { listByPage } from "./list.js";
+import { readWhole } from "./source.js";
 
 export type NewProject = Body<"POST /projects">;
 export type ProjectChanges = Omit<Body<"PATCH /projects/{id}">, "updatedAt">;
@@ -39,6 +40,31 @@ export class Projects {
       path: { id },
       body: { ...changes, updatedAt },
     });
+  }
+
+  /**
+   * The image that tells it from the others, or another one. `file` is the path of a local file, or what it has
+   * inside: a JPEG, PNG or WebP of up to 2 MB. Only its center is kept, small. If the API does not accept it, it
+   * is a `ValidationError` with why.
+   */
+  async setImage(id: string, file: string | Uint8Array): Promise<Project> {
+    return this.#connection.call("PUT /projects/{id}/image", {
+      path: { id },
+      file: await readWhole(file),
+    });
+  }
+
+  /**
+   * A WebP of 256 × 256 at most. The `imageUrl` of the project needs a credential, so a page cannot use it: give
+   * it this. If the project has no image, it is a `NotFoundError`.
+   */
+  getImage(id: string): Promise<Uint8Array> {
+    return this.#connection.getImage("GET /projects/{id}/image", { path: { id } });
+  }
+
+  /** It keeps its color. Doing it twice is doing it once. */
+  removeImage(id: string): Promise<Project> {
+    return this.#connection.call("DELETE /projects/{id}/image", { path: { id } });
   }
 
   /** What it uses, and how much it can. With the key of a project, `usage.getQuotas()` says the same. */

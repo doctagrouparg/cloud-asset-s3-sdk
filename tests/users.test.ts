@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
-import { tellToday } from "../examples/audit.js";
+import { openGroup, tellInShort, tellToday } from "../examples/audit.js";
 import { join, leave, lockOut } from "../examples/users.js";
+import type { AuditRecord } from "../src/index.js";
 import { type Answer, error, errorOf, type Question, startApi } from "./api.js";
 
 const updatedAt = "2026-12-26T12:00:00.000Z";
@@ -92,6 +93,69 @@ test("going through the audit log gets to all of it, by parts and without repeat
     { action: "user.created", limit: "100" },
     { action: "user.created", limit: "100", cursor: "100" },
   ]);
+});
+
+test("going through what was done at once gets to every group, without repeating", async () => {
+  const { cloud, questions } = await startApi({ "GET /audit-logs": records });
+
+  const ids: string[] = [];
+  for await (const { id } of cloud.audit.listGroups()) ids.push(id);
+
+  expect(ids).toEqual(Array.from({ length: 120 }, (_, index) => `r${index}`));
+  // The cursor only works with the same group.
+  expect(questions.map(({ query }) => query)).toEqual([
+    { group: "request", limit: "100" },
+    { group: "request", limit: "100", cursor: "100" },
+  ]);
+  await cloud.forProject("p1").audit.listGroups({ action: "asset.moved" }).page();
+  expect(questions.at(-1)?.query).toEqual({
+    projectId: "p1",
+    action: "asset.moved",
+    group: "request",
+  });
+});
+
+test("what was done to many is one line, which can be opened", async () => {
+  const createdAt = "2026-12-26T12:00:00.000Z";
+  const named = (...names: (string | null)[]) => names.map((name, id) => ({ id: `a${id}`, name }));
+  const moved = {
+    createdAt,
+    requestId: "q1",
+    action: "asset.moved",
+    actor: { type: "USER", name: "ana@ejemplo.test", person: { name: "Ana" } },
+    resources: named("uno.jpg", "dos.jpg", null),
+    count: 12,
+  };
+  const { cloud, questions } = await startApi({
+    "GET /audit-logs": [
+      {
+        data: [
+          moved,
+          {
+            ...moved,
+            action: "settings.changed",
+            actor: { type: "API_KEY", name: "Altas", person: null },
+            resources: [],
+            count: 1,
+          },
+        ],
+      },
+      { data: [{ resourceId: "a0" }, { resourceId: "a1" }] },
+    ],
+  });
+
+  expect(await tellInShort(cloud, createdAt)).toEqual([
+    "Ana: asset.moved uno.jpg, dos.jpg, a2 y 9 más",
+    "Altas: settings.changed",
+  ]);
+  expect(await openGroup(cloud, moved as unknown as AuditRecord)).toEqual(["a0", "a1"]);
+  expect(questions[1]?.query).toEqual({
+    requestId: "q1",
+    action: "asset.moved",
+    from: createdAt,
+    to: "2026-12-26T12:00:00.001Z",
+    limit: "100",
+  });
 });
 
 test("a client in a project only asks for what is about that one", async () => {

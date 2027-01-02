@@ -1,8 +1,8 @@
 import { expect, test, vi } from "vitest";
-import { listNames, tellFailures, weighImages } from "../examples/assets.js";
-import { archive, putAway } from "../examples/folders.js";
+import { listNames, tellFailures, tellWhoUploaded, weighImages } from "../examples/assets.js";
+import { archive, moveAll, putAway } from "../examples/folders.js";
 import { retryFailed } from "../examples/jobs.js";
-import { useMyProfile } from "../examples/profiles.js";
+import { changeForEverybody, useMyProfile } from "../examples/profiles.js";
 import { wait } from "../src/wait.js";
 import { type Answer, cut, error, errorOf, type Question, startApi } from "./api.js";
 
@@ -108,6 +108,60 @@ test("moving one is not repeated if the connection is cut", async () => {
   });
   expect(questions).toHaveLength(1);
   expect(questions[0]?.body).toEqual({ folderId: null, updatedAt });
+});
+
+// What the API says of each one: the ones that start with "x" are not there.
+const eachOne = ({ body }: Question): Answer => ({
+  data: (body as { assetIds: string[] }).assetIds.map((id) => ({
+    id,
+    result: id.startsWith("x") ? "NOT_FOUND" : "APPLIED",
+  })),
+});
+
+test("many move in one request for each 100, and it says which ones are not there", async () => {
+  const { cloud, questions } = await startApi({ "POST /assets/move": eachOne });
+  const ids = Array.from({ length: 120 }, (_, index) => `a${index}`);
+
+  expect(await moveAll(cloud, ids.slice(0, 100), "f1")).toEqual([]);
+  expect(questions).toHaveLength(1);
+  expect(questions[0]?.body).toEqual({ assetIds: ids.slice(0, 100), folderId: "f1" });
+
+  expect(await moveAll(cloud, [...ids, "x1"], "f1")).toEqual(["x1"]);
+  expect(questions.slice(1).map(({ body }) => (body as { assetIds: [] }).assetIds.length)).toEqual([
+    100, 21,
+  ]);
+  await cloud.assets.moveMany(["a1"], null);
+  expect(questions.at(-1)?.body).toEqual({ assetIds: ["a1"], folderId: null });
+});
+
+test.each([
+  ["moving many", "POST /assets/move"],
+  ["sending many to the trash", "POST /assets/trash"],
+])("%s is not repeated if the connection is cut", async (_, route) => {
+  const { cloud, questions } = await startApi({ [route]: cut });
+  const change = route.endsWith("move")
+    ? cloud.assets.moveMany(["a1", "a2"], "f1")
+    : cloud.assets.removeMany(["a1", "a2"]);
+
+  expect(await errorOf(change)).toMatchObject({ name: "NetworkError" });
+  expect(questions).toHaveLength(1);
+});
+
+test("nothing moves to a folder that does not exist", async () => {
+  const { cloud } = await startApi({ "POST /assets/move": error(404, "NOT_FOUND") });
+  expect(await errorOf(cloud.assets.moveMany(["a1"], "f9"))).toMatchObject({
+    name: "NotFoundError",
+  });
+});
+
+test("a file says who uploaded it, if somebody knows", async () => {
+  const uploadedBy = { type: "API_KEY", id: "k1", name: "Backend", photoUrl: null };
+  const { cloud } = await startApi({
+    "GET /assets/a1": { data: asset("a1", { uploadedBy }) },
+    "GET /assets/a2": { data: asset("a2", { uploadedBy: null }) },
+  });
+  expect(await tellWhoUploaded(cloud, "a1")).toBe("Backend");
+  expect(await tellWhoUploaded(cloud, "a2")).toBe("No se sabe");
 });
 
 test("what is in no folder is put in one, and it is created if it is missing", async () => {
@@ -220,6 +274,48 @@ test("a profile is created, or gets another version", async () => {
   for await (const { version } of cloud.profiles.images.listVersions(slug)) versions.push(version);
   expect(versions).toEqual([2, 1]);
   expect((await cloud.profiles.images.list().page()).total).toBe(1);
+});
+
+test("the general profiles go without a project, and say how many use each one", async () => {
+  const general = { id: "p1", slug: "general", version: 1, usedBy: { projects: 3, total: 4 } };
+  const { cloud, questions } = await startApi({
+    "GET /image-profiles": { data: [general], meta: onePage },
+    "GET /image-profiles/general": { data: general },
+    "GET /image-profiles/general/versions": { data: [general], meta: onePage },
+    "POST /image-profiles/general/versions": { status: 201, data: { ...general, version: 2 } },
+    "GET /video-profiles": { data: [], meta: { total: 0, totalPages: 0 } },
+    "GET /video-profiles/general": { data: general },
+    "GET /video-profiles/general/versions": { data: [general], meta: onePage },
+    "POST /video-profiles/general/versions": { status: 201, data: { ...general, version: 2 } },
+  });
+  const inProject = cloud.forProject("p9");
+  const rules = { variants: [{ name: "small", width: 400, format: "webp", quality: 75 } as const] };
+
+  expect(await changeForEverybody(inProject, "general", rules)).toEqual({
+    version: 2,
+    projects: 3,
+  });
+  expect(questions.map(({ route }) => route)).toEqual([
+    "GET /image-profiles",
+    "POST /image-profiles/general/versions",
+  ]);
+  expect(questions[1]?.body).toEqual(rules);
+  expect(await changeForEverybody(inProject, "otro", rules)).toBeNull();
+
+  const { images, videos } = inProject.profiles;
+  await images.platform.get("general");
+  await images.platform.listVersions("general").page();
+  await videos.platform.list().page();
+  await videos.platform.get("general");
+  await videos.platform.listVersions("general").page();
+  await videos.platform.createVersion("general", { hls: [480], mp4: [720] });
+  const scopeOf = ({ query, headers }: Question) => [query.platform, headers["x-project-id"]];
+  expect(questions.map(scopeOf)).toEqual(questions.map(() => ["true", undefined]));
+
+  // The ones of the project stay as they were.
+  await images.get("general");
+  await videos.list().page();
+  expect(questions.slice(-2).map(scopeOf)).toEqual(Array(2).fill([undefined, "p9"]));
 });
 
 test("everything that failed is tried again, except what cannot end well", async () => {

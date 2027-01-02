@@ -18,3 +18,16 @@ export async function useMyProfile(cloud: CloudAssetS3, slug: string) {
   }
   return cloud.profiles.images.createVersion(slug, rules);
 }
+
+// Changes a general one, for the next images of every project that uses it, and says how many they are. It needs
+// a key of the platform with platform-profiles:write.
+export async function changeForEverybody(platform: CloudAssetS3, slug: string, next: ImageRules) {
+  const { platform: general } = platform.profiles.images;
+  for await (const profile of general.list()) {
+    if (profile.slug !== slug) continue;
+    const { version } = await general.createVersion(slug, next);
+    return { version, projects: profile.usedBy?.projects };
+  }
+  // There is no general one with that name.
+  return null;
+}
